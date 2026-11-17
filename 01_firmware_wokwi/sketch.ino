@@ -2,6 +2,7 @@
 #include <ESP32Servo.h>
 #include <WiFi.h>
 #include <PubSubClient.h>
+#include <ArduinoJson.h>
 
 #define PIN_PIR       13
 #define PIN_SERVO     18
@@ -22,6 +23,9 @@ WiFiClient espClient;
 PubSubClient client(espClient);
 
 Servo doorServo;
+// Variables pour la detection du PIR
+int lastPirState = LOW;
+unsigned long lastTriggerTime = 0;
 
 // Fonction de connexion Wi-Fi
 void setup_wifi() {
@@ -77,24 +81,53 @@ void setup() {
 }
 
 void loop() {
+  // Maintenir la connexion MQTT
   if (!client.connected()) {
     reconnect();
   }
 
   client.loop();
 
-  if (digitalRead(PIN_PIR) == HIGH) {
-    Serial.println("Mouvement detecte !");
+  // Lire l'etat du capteur PIR
+  int pirState = digitalRead(PIN_PIR);
+  unsigned long currentTime = millis();
 
-    digitalWrite(PIN_LED_GREEN, HIGH);
-    doorServo.write(90);
-    tone(PIN_BUZZER, 1000, 200);
+  // Detecter le passage LOW -> HIGH
+  // et respecter un intervalle de plus de 5 secondes
+  if (pirState == HIGH &&
+      lastPirState == LOW &&
+      currentTime - lastTriggerTime > 5000UL) {
 
-    delay(2000);
+    lastTriggerTime = currentTime;
 
-    doorServo.write(0);
-    digitalWrite(PIN_LED_GREEN, LOW);
+    // Construire le document JSON
+    StaticJsonDocument<128> doc;
+    doc["event"] = "approach";
+    doc["source"] = "esp32_pir";
+    doc["status"] = 1;
+
+    // Convertir le JSON en texte
+    char buffer[128] = {};
+    serializeJson(doc, buffer, sizeof(buffer));
+
+    Serial.print("Approche detectee : ");
+    Serial.println(buffer);
+
+    // Envoyer le message au broker MQTT
+    bool published = client.publish(
+      "smartdoorbell/uca/home/door/approach",
+      buffer
+    );
+
+    if (published) {
+      Serial.println("Publication MQTT reussie !");
+    } else {
+      Serial.println("Echec de publication MQTT.");
+    }
   }
 
-  delay(100);
+  // Memoriser l'etat pour la prochaine lecture
+  lastPirState = pirState;
+
+  delay(50);
 }
