@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>Smart Doorbell - Jumeau Numérique 3D</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <!-- Three.js -->
+    <script type="importmap">
+    {
+        "imports": {
+            "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
+        }
+    }
+    </script>
+
+    <!-- MQTT.js -->
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+
+</head>
+
+<body>
+
+    <header>
+        <h1>Smart Doorbell</h1>
+        <p>Jumeau Numérique 3D</p>
+    </header>
+
+    <main>
+
+        <section class="dashboard">
+
+            <h2>Contrôle de la porte</h2>
+
+            <div class="status-box">
+                <span class="indicator" id="indicator"></span>
+                <span id="doorStatus">Porte fermée</span>
+            </div>
+
+            <button id="openBtn" class="open-btn">
+                Ouvrir la porte
+            </button>
+
+            <button id="closeBtn" class="close-btn">
+                Fermer la porte
+            </button>
+
+            <div class="connection">
+                <span id="connection">MQTT : Déconnecté</span>
+            </div>
+
+        </section>
+
+        <section class="scene-container">
+            <canvas id="scene"></canvas> <!--crée une surface de dessin dans la page web.-->
+        </section>
+
+    </main>
+
+    <script type="module" src="script.js"></script>
+
+</body>
+
+</html>
