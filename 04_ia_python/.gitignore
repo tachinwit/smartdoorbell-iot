@@ -1,0 +1,10 @@
+.venv/
+__pycache__/
+known_faces/*
+!known_faces/.gitkeep
+captures/*
+!captures/.gitkeep
+test_images/*
+!test_images/.gitkeep
+*.yml
+*.yaml
