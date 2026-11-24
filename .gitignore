@@ -6,3 +6,8 @@ venv/
 *.sqlite3
 .vscode/
 .idea/
+.venv/
+04_ia_python/known_faces/*
+!04_ia_python/known_faces/.gitkeep
+04_ia_python/captures/
+*.yml
