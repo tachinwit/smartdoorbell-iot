@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartDoorbell IoT — Dashboard de Supervision</title>
+  <link rel="stylesheet" href="style.css" />
+  <!-- Client MQTT via WebSockets -->
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1>SmartDoorbell IoT — Centre de Contrôle</h1>
+    <div id="mqtt-status" class="badge disconnected">Broker : Déconnecté</div>
+  </header>
+
+  <main class="container">
+    <!-- Section 1 : État en direct & Commandes manuelles (Membre 1) -->
+    <section class="card">
+      <h2>Contrôle & État de la Porte</h2>
+      <div class="status-grid">
+        <div class="status-box">
+          <span class="label">Serrure</span>
+          <strong id="door-state">FERMÉE</strong>
+        </div>
+        <div class="status-box">
+          <span class="label">Capteur PIR</span>
+          <strong id="pir-state">CALME</strong>
+        </div>
+        <div class="status-box">
+          <span class="label">Dernier Visiteur</span>
+          <strong id="visitor-state">Aucun</strong>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="btn-open" class="btn btn-open" onclick="sendDoorCommand('OPEN')">
+          Ouvrir la porte (OPEN)
+        </button>
+        <button id="btn-alarm" class="btn btn-alarm" onclick="sendDoorCommand('ALARM')">
+          Déclencher l'alarme (ALARM)
+        </button>
+      </div>
+    </section>
+
+    <!-- Section 2 : Journal des alertes temps réel (Membre 3) -->
+    <section class="card">
+      <h2>Activité en Direct (MQTT)</h2>
+      <ul id="live-logs" class="log-list">
+        <li>En attente d'événements...</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="app.js"></script>
+</body>
+</html>
