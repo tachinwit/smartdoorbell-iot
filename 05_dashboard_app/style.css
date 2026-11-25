@@ -1,0 +1,142 @@
+/* Reset & Base */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background-color: #f4f6f9;
+  color: #1e293b;
+  line-height: 1.6;
+  max-width: 820px;
+  margin: 40px auto;
+  padding: 32px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.06);
+}
+
+/* Titre principal */
+h1 {
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: #0f172a;
+  padding-bottom: 14px;
+  border-bottom: 2px solid #e2e8f0;
+  margin-bottom: 18px;
+}
+/* Remplacez la ligne "#status, .status, div:first-of-type {" par : */
+body > div:first-of-type {
+  display: inline-block;
+  font-size: 0.9rem;
+  font-weight: 600;
+  padding: 6px 14px;
+  border-radius: 20px;
+  background-color: #ecfdf5;
+  color: #065f46;
+  border: 1px solid #a7f3d0;
+  margin-bottom: 24px;
+}
+/* Sous-titres de sections */
+h2 {
+  font-size: 1.15rem;
+  font-weight: 600;
+  color: #1e3a8a;
+  margin-top: 24px;
+  margin-bottom: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+/* Bloc d'états (Serrure, PIR, Visiteur) */
+p,
+.status-panel div {
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #1e3a8a;
+  padding: 10px 16px;
+  margin-bottom: 10px;
+  border-radius: 6px;
+  font-size: 0.98rem;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+strong,
+b {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* Boutons de contrôle */
+button {
+  font-family: inherit;
+  font-size: 0.95rem;
+  font-weight: 600;
+  padding: 11px 20px;
+  margin-top: 10px;
+  margin-right: 12px;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  transition: transform 0.1s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(15, 23, 42, 0.12);
+}
+
+button:active {
+  transform: translateY(0);
+}
+
+/* Premier bouton : Ouvrir la porte (Bleu nuit) */
+button:first-of-type {
+  background-color: #1e3a8a;
+  color: #ffffff;
+}
+
+button:first-of-type:hover {
+  background-color: #172554;
+}
+
+/* Deuxième bouton : Alarme (Gris foncé / Alerte sobre) */
+button:nth-of-type(2) {
+  background-color: #e2e8f0;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+button:nth-of-type(2):hover {
+  background-color: #dc2626;
+  color: #ffffff;
+  border-color: #dc2626;
+}
+
+/* Journal d'activité MQTT */
+ul {
+  list-style: none;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 14px 18px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+ul li {
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 0.88rem;
+  color: #334155;
+  padding: 8px 0;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+ul li:last-child {
+  border-bottom: none;
+}
