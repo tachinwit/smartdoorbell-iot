@@ -26,7 +26,7 @@ CASCADE_PATH = (
 
 face_detector = cv2.CascadeClassifier(CASCADE_PATH)
 
-CONFIDENCE_THRESHOLD = 60  # Seuil expérimental à calibrer
+CONFIDENCE_THRESHOLD = 85  # Seuil expérimental à calibrer
 FACE_SIZE = (200, 200)
 
 
@@ -211,12 +211,8 @@ def recognize_visitor(image_path):
         print("Aucun visage détecté.")
         return result
 
-    # Refuser l'identification si plusieurs personnes sont présentes
-    if len(faces) != 1:
-        print("Plusieurs visages détectés : accès refusé.")
-        return result
-
-    x, y, w, h = faces[0]
+    # Garder le visage le plus grand (le visiteur au premier plan)
+    x, y, w, h = max(faces, key=lambda face: face[2] * face[3])
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     face = gray[y:y+h, x:x+w]
