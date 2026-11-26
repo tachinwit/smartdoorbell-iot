@@ -544,6 +544,52 @@ def run_server():
     app.run(host="0.0.0.0", port=5000, debug=False)
 
 
+def verify_visitor():
+    """
+    Ouvre la webcam, capture le visiteur, reconnaît son visage
+    et retourne :
+    (is_authorized, person_name, image_path)
+    """
+
+    camera = cv2.VideoCapture(0)
+
+    if not camera.isOpened():
+        print("Erreur : impossible d'ouvrir la caméra.")
+        return False, "unknown", None
+
+    frame = None
+    deadline = time.time() + 3
+
+    try:
+        while time.time() < deadline:
+            success, current_frame = camera.read()
+
+            if success and current_frame is not None:
+                frame = current_frame
+
+            time.sleep(0.05)
+
+    finally:
+        camera.release()
+
+    if frame is None:
+        print("Erreur : aucune image capturée.")
+        return False, "unknown", None
+
+    image_path = save_capture(frame, prefix="visitor")
+
+    if image_path is None:
+        print("Erreur : impossible de sauvegarder l'image.")
+        return False, "unknown", None
+
+    result = recognize_visitor(image_path)
+
+    is_authorized = result["status"] == "authorized"
+    person_name = result["name"]
+
+    return is_authorized, person_name, image_path
+
+
 
 # 10-MENU PRINCIPAL
 
