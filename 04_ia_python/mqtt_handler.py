@@ -16,6 +16,8 @@ BROKER_PORT = int(os.getenv("MQTT_PORT", "1883"))
 
 PIR_TOPIC = "smartdoorbell/uca/home/door/approach"
 CMD_TOPIC = "smartdoorbell/uca/home/door/cmd"
+RECOGNITION_TOPIC = "smartdoorbell/uca/home/door/recognition"
+
 
 CLIENT_ID = f"smartdoorbell-ia-{uuid.uuid4().hex[:8]}"
 
@@ -92,6 +94,18 @@ def process_approach(client):
             logger.info("Passage enregistre dans la base de donnees.")
         except Exception:
             logger.exception("Echec de l'enregistrement en base.")
+
+
+        image_file = result.get("image") or image_path
+        recognition_payload = {
+            "visitor": name,
+            "authorized": status == "authorized",
+            "score": result.get("score"),
+            "image": os.path.basename(str(image_file)),
+        }
+        client.publish(RECOGNITION_TOPIC, json.dumps(recognition_payload), qos=1)
+        logger.info("Reconnaissance publiee sur %s : %s", RECOGNITION_TOPIC, recognition_payload)
+
 
         if status == "authorized":
             command = "OPEN"
