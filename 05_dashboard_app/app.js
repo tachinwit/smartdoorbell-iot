@@ -35,7 +35,25 @@ client.on("message", (topic, message) => {
     // Le message est une chaîne brute (ex: "OPEN" ou "ALARM")
   }
 
+<<<<<<< HEAD
  
+=======
+  if (topic === TOPIC_APPROACH) {
+    pirStateEl.textContent = "MOUVEMENT DÉTECTÉ";
+    addLiveLog("Capteur PIR : approche détectée devant la porte.");
+    setTimeout(() => { pirStateEl.textContent = "CALME"; }, 4000);
+    return;
+  }
+
+  if (topic === TOPIC_RECOGNITION && data) {
+    const name = data.visitor || "Inconnu";
+    const scoreInfo = data.score !== null && data.score !== undefined ? ` — score ${data.score}` : "";
+    visitorStateEl.textContent = data.authorized ? `${name} (Autorisé)` : `${name} (Intrus)`;
+    addLiveLog(`IA Vision : ${name} — ${data.authorized ? "Accès autorisé" : "Accès refusé"}${scoreInfo}`);
+    return;
+  }
+
+>>>>>>> 2fb0615 (feat(ia): publish detailed JSON recognition payload over MQTT)
   if (topic === TOPIC_CMD) {
     const action = (data && data.action) ? data.action : payloadStr;
 
