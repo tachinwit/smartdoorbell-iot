@@ -26,7 +26,7 @@ CASCADE_PATH = (
 
 face_detector = cv2.CascadeClassifier(CASCADE_PATH)
 
-CONFIDENCE_THRESHOLD = 60  # Seuil expérimental à calibrer
+CONFIDENCE_THRESHOLD = 85  # Seuil expérimental à calibrer
 FACE_SIZE = (200, 200)
 
 
@@ -211,12 +211,8 @@ def recognize_visitor(image_path):
         print("Aucun visage détecté.")
         return result
 
-    # Refuser l'identification si plusieurs personnes sont présentes
-    if len(faces) != 1:
-        print("Plusieurs visages détectés : accès refusé.")
-        return result
-
-    x, y, w, h = faces[0]
+    # Garder le visage le plus grand (le visiteur au premier plan)
+    x, y, w, h = max(faces, key=lambda face: face[2] * face[3])
 
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
     face = gray[y:y+h, x:x+w]
@@ -543,6 +539,52 @@ def run_server():
     print("Serveur démarré : http://127.0.0.1:5000/camera")
     app.run(host="0.0.0.0", port=5000, debug=False)
 
+
+
+def verify_visitor():
+    """
+    Ouvre la webcam, capture le visiteur, reconnaît son visage
+    et retourne :
+    (is_authorized, person_name, image_path)
+    """
+
+    camera = cv2.VideoCapture(0)
+
+    if not camera.isOpened():
+        print("Erreur : impossible d'ouvrir la caméra.")
+        return False, "unknown", None
+
+    frame = None
+    deadline = time.time() + 3
+
+    try:
+        while time.time() < deadline:
+            success, current_frame = camera.read()
+
+            if success and current_frame is not None:
+                frame = current_frame
+
+            time.sleep(0.05)
+
+    finally:
+        camera.release()
+
+    if frame is None:
+        print("Erreur : aucune image capturée.")
+        return False, "unknown", None
+
+    image_path = save_capture(frame, prefix="visitor")
+
+    if image_path is None:
+        print("Erreur : impossible de sauvegarder l'image.")
+        return False, "unknown", None
+
+    result = recognize_visitor(image_path)
+
+    is_authorized = result["status"] == "authorized"
+    person_name = result["name"]
+
+    return is_authorized, person_name, image_path
 
 
 # 10-MENU PRINCIPAL

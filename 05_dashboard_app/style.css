@@ -195,6 +195,55 @@ b {
   border-bottom: none;
 }
 
+
+/* Bannière du dernier visiteur */
+.visitor-banner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  margin-bottom: 20px;
+  border-radius: 12px;
+  border-left: 6px solid #888;
+  background: #f5f5f5;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.visitor-banner.hidden {
+  display: none;
+}
+
+.visitor-banner.authorized {
+  border-left-color: #2e7d32;
+  background: #e8f5e9;
+}
+
+.visitor-banner.denied {
+  border-left-color: #c62828;
+  background: #ffebee;
+}
+
+.visitor-banner-photo {
+  width: 72px;
+  height: 72px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.visitor-banner-photo.hidden {
+  display: none;
+}
+
+.visitor-banner-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.visitor-banner-text strong {
+  font-size: 1.1rem;
+}
+
 /* Couleurs dynamiques des états */
 .status-box strong.state-safe {
   color: #15803d;
@@ -213,48 +262,19 @@ b {
   animation: danger-pulse 1s ease-in-out infinite;
 }
 
-/* Clignotement en cas d'intrusion */
 @keyframes danger-pulse {
-  0%, 100% {
-    opacity: 1;
-  }
-
-  50% {
-    opacity: 0.35;
-  }
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
 }
 
 /* Adaptation aux petits écrans */
 @media (max-width: 768px) {
-  body {
-    padding: 20px 14px;
-  }
-
-  .topbar {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
   .status-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 18px;
-
-}
-
-  .card {
-    padding: 18px;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   }
 
-  .controls {
-    flex-direction: column;
-  }
-
-  .btn {
-    width: 100%;
-  }
-
-  h1 {
-    font-size: 1.4rem;
+  .visitor-banner {
+    align-items: flex-start;
+    flex-wrap: wrap;
   }
 }

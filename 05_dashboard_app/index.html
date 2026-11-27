@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SmartDoorbell IoT — Dashboard de Supervision</title>
+  <title>SmartDoorbell IoT : Dashboard de Supervision</title>
   <link rel="stylesheet" href="style.css" />
   <!-- Client MQTT via WebSockets -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
@@ -15,6 +15,15 @@
   </header>
 
   <main class="container">
+    <!-- Bannière de notification visiteur (Membre 3) -->
+    <div id="visitor-banner" class="visitor-banner hidden">
+      <img id="visitor-banner-photo" class="visitor-banner-photo hidden" alt="Photo du visiteur" />
+      <div class="visitor-banner-text">
+        <strong id="visitor-banner-name">Visiteur</strong>
+        <span id="visitor-banner-status">Statut</span>
+        <span id="visitor-banner-time">--:--:--</span>
+      </div>
+    </div>
     <!-- Section 1 : État en direct & Commandes manuelles (Membre 1) -->
     <section class="card">
       <h2>Contrôle & État de la Porte</h2>
@@ -56,6 +65,7 @@
     </section>
   </main>
 
+  <script src="realtime_alerts.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

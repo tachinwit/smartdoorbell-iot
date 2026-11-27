@@ -16,6 +16,11 @@ BROKER_PORT = int(os.getenv("MQTT_PORT", "1883"))
 
 PIR_TOPIC = "smartdoorbell/uca/home/door/approach"
 CMD_TOPIC = "smartdoorbell/uca/home/door/cmd"
+RECOGNITION_TOPIC = "smartdoorbell/uca/home/door/recognition"
+<<<<<<< HEAD
+
+=======
+>>>>>>> 2fb0615 (feat(ia): publish detailed JSON recognition payload over MQTT)
 
 CLIENT_ID = f"smartdoorbell-ia-{uuid.uuid4().hex[:8]}"
 
@@ -67,11 +72,12 @@ def capture_visitor():
         camera.release()
         logger.info("Webcam liberee.")
 
+
 processing_lock = threading.Lock()
 
 
 def process_approach(client):
-    """Capturer, reconnaître, journaliser puis publier OPEN ou ALARM."""
+    """Capturer, reconnaître, journaliser puis publier la reconnaissance et OPEN/ALARM."""
 
     if not processing_lock.acquire(blocking=False):
         logger.warning("Traitement deja en cours, evenement ignore.")
@@ -84,14 +90,49 @@ def process_approach(client):
         result = recognize_visitor(image_path)
         status = result.get("status", "unknown")
         name = result.get("name", "Inconnu")
+        score = result.get("score")
+        result_image = result.get("image") or image_path
+        image_filename = os.path.basename(result_image) if result_image else ""
 
-        logger.info("Resultat reconnaissance : status=%s, name=%s", status, name)
+        logger.info(
+            "Resultat reconnaissance : status=%s, name=%s, score=%s",
+            status,
+            name,
+            score,
+        )
 
         try:
-            log_access(name, status, image_path)
+            log_access(name, status, result_image)
             logger.info("Passage enregistre dans la base de donnees.")
         except Exception:
             logger.exception("Echec de l'enregistrement en base.")
+
+<<<<<<< HEAD
+
+        image_file = result.get("image") or image_path
+        recognition_payload = {
+            "visitor": name,
+            "authorized": status == "authorized",
+            "score": result.get("score"),
+            "image": os.path.basename(str(image_file)),
+        }
+        client.publish(RECOGNITION_TOPIC, json.dumps(recognition_payload), qos=1)
+        logger.info("Reconnaissance publiee sur %s : %s", RECOGNITION_TOPIC, recognition_payload)
+
+=======
+        recognition_payload = {
+            "visitor": name,
+            "authorized": (status == "authorized"),
+            "score": round(float(score), 2) if score is not None else None,
+            "image": image_filename,
+        }
+        client.publish(RECOGNITION_TOPIC, json.dumps(recognition_payload), qos=1)
+        logger.info(
+            "Reconnaissance publiee sur %s : %s",
+            RECOGNITION_TOPIC,
+            recognition_payload,
+        )
+>>>>>>> 2fb0615 (feat(ia): publish detailed JSON recognition payload over MQTT)
 
         if status == "authorized":
             command = "OPEN"
@@ -108,6 +149,7 @@ def process_approach(client):
 
     finally:
         processing_lock.release()
+
 
 def on_connect(client, userdata, flags, reason_code, properties):
     """S'abonner au topic PIR après chaque connexion réussie."""
@@ -140,7 +182,6 @@ def on_subscribe(client, userdata, mid, reason_code_list, properties):
 def on_message(client, userdata, message):
     """Vérifier les messages reçus du capteur PIR."""
 
-    
     if message.retain:
         logger.warning("Message conserve ignore.")
         return
@@ -177,7 +218,6 @@ def start_mqtt_listener():
 
     init_db()
     logger.info("Base de donnees initialisee.")
-
 
     client = mqtt.Client(
         callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
