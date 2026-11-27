@@ -1,7 +1,6 @@
 const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
 const TOPIC_CMD = "smartdoorbell/uca/home/door/cmd";
-const TOPIC_APPROACH = "smartdoorbell/uca/home/door/approach";
-const TOPIC_RECOGNITION = "smartdoorbell/uca/home/door/recognition";
+
 
 const statusBadge = document.getElementById("mqtt-status");
 const doorStateEl = document.getElementById("door-state");
@@ -17,7 +16,8 @@ client.on("connect", () => {
   statusBadge.className = "badge connected";
   addLiveLog("Connexion établie avec le broker MQTT.");
 
-  client.subscribe([TOPIC_APPROACH, TOPIC_RECOGNITION, TOPIC_CMD]);
+  client.subscribe(TOPIC_CMD);
+  initRealtimeAlerts(client);
 });
 
 client.on("close", () => {
@@ -35,31 +35,16 @@ client.on("message", (topic, message) => {
     // Le message est une chaîne brute (ex: "OPEN" ou "ALARM")
   }
 
-  if (topic === TOPIC_APPROACH) {
-    pirStateEl.textContent = "MOUVEMENT DÉTECTÉ";
-    addLiveLog("Capteur PIR : approche détectée devant la porte.");
-    setTimeout(() => { pirStateEl.textContent = "CALME"; }, 4000);
-    return;
-  }
-
-  if (topic === TOPIC_RECOGNITION && data) {
-    const name = data.visitor || "Inconnu";
-    visitorStateEl.textContent = data.authorized ? `${name} (Autorisé)` : `${name} (Intrus)`;
-    addLiveLog(`IA Vision : ${name} — ${data.authorized ? "Accès autorisé" : "Accès refusé"}`);
-    return;
-  }
-
+ 
   if (topic === TOPIC_CMD) {
     const action = (data && data.action) ? data.action : payloadStr;
 
     if (action === "OPEN") {
       doorStateEl.textContent = "OUVERTE";
-      visitorStateEl.textContent = "Islam (Autorisé)";
       addLiveLog("Commande exécutée : Ouverture de la porte.");
       setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
     } else if (action === "ALARM") {
       doorStateEl.textContent = "ALERTE ACTIVE";
-      visitorStateEl.textContent = "Inconnu (Intrus)";
       addLiveLog("ALERTE : Sirène déclenchée !");
     } else {
       addLiveLog(`Message brut [${topic}] : ${payloadStr}`);
