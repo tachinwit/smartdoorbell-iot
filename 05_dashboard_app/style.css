@@ -310,3 +310,29 @@ h2 {
     flex-wrap: wrap;
   }
 }
+
+.camera-capture {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.latest-camera-image {
+  width: 100%;
+  max-width: 500px;
+  max-height: 350px;
+  object-fit: contain;
+  border-radius: 12px;
+  border: 1px solid #ddd;
+}
+
+#latest-camera-time {
+  color: #777;
+  font-size: 0.9rem;
+}
+
+.hidden {
+  display: none !important;
+}

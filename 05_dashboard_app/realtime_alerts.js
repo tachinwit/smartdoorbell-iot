@@ -2,7 +2,7 @@ const TOPIC_APPROACH = "smartdoorbell/uca/home/door/approach";
 const TOPIC_RECOGNITION = "smartdoorbell/uca/home/door/recognition";
 
 // Dossier ou Python enregistre les captures (a adapter si un serveur statique est ajoute)
-const IMAGE_BASE_PATH = "captures/";
+const IMAGE_BASE_PATH = "http://localhost:8001/04_ia_python/captures/";
 
 // Duree d'affichage de la banniere visiteur (ms)
 const BANNER_DURATION = 8000;
@@ -16,6 +16,9 @@ function initRealtimeAlerts(client) {
   const liveLogsEl = document.getElementById("live-logs");
   const pirStateEl = document.getElementById("pir-state");
   const visitorStateEl = document.getElementById("visitor-state");
+  const latestCameraImage = document.getElementById("latest-camera-image");
+  const latestCameraMessage = document.getElementById("latest-camera-message");
+  const latestCameraTime = document.getElementById("latest-camera-time");
 
   let hideTimer = null;
 
@@ -57,6 +60,7 @@ function initRealtimeAlerts(client) {
     }
 
     showBanner(name, authorized, now, data.image);
+    updateLatestCapture(data.image, name, now);
     addLog(`IA Vision : ${name} - ${authorized ? "Acces autorise" : "Acces refuse"}`);
   }
 
@@ -83,6 +87,30 @@ function initRealtimeAlerts(client) {
     if (hideTimer) clearTimeout(hideTimer);
     hideTimer = setTimeout(() => { banner.classList.add("hidden"); }, BANNER_DURATION);
   }
+  function updateLatestCapture(imageFile, name, date) {
+  if (!latestCameraImage || !imageFile) return;
+
+  latestCameraImage.onload = () => {
+    latestCameraImage.classList.remove("hidden");
+    if (latestCameraMessage) {
+      latestCameraMessage.textContent = `Dernière capture : ${name}`;
+    }
+  };
+
+  latestCameraImage.onerror = () => {
+    latestCameraImage.classList.add("hidden");
+    if (latestCameraMessage) {
+      latestCameraMessage.textContent = "Impossible de charger la capture.";
+    }
+  };
+
+  latestCameraImage.src =
+    IMAGE_BASE_PATH + encodeURIComponent(imageFile) + "?t=" + Date.now();
+
+  if (latestCameraTime) {
+    latestCameraTime.textContent = date.toLocaleString();
+  }
+}
 
   function addLog(text) {
     if (!liveLogsEl) return;

@@ -1,3 +1,4 @@
+
 import json
 import logging
 import os
@@ -17,10 +18,6 @@ BROKER_PORT = int(os.getenv("MQTT_PORT", "1883"))
 PIR_TOPIC = "smartdoorbell/uca/home/door/approach"
 CMD_TOPIC = "smartdoorbell/uca/home/door/cmd"
 RECOGNITION_TOPIC = "smartdoorbell/uca/home/door/recognition"
-<<<<<<< HEAD
-
-=======
->>>>>>> 2fb0615 (feat(ia): publish detailed JSON recognition payload over MQTT)
 
 CLIENT_ID = f"smartdoorbell-ia-{uuid.uuid4().hex[:8]}"
 
@@ -48,7 +45,6 @@ def capture_visitor():
         frame = None
         deadline = time.monotonic() + 3
 
-        # Lire plusieurs images pour laisser la caméra s'ajuster.
         while time.monotonic() < deadline:
             success, current_frame = camera.read()
 
@@ -88,11 +84,12 @@ def process_approach(client):
 
         logger.info("Lancement de la reconnaissance faciale...")
         result = recognize_visitor(image_path)
+
         status = result.get("status", "unknown")
         name = result.get("name", "Inconnu")
         score = result.get("score")
         result_image = result.get("image") or image_path
-        image_filename = os.path.basename(result_image) if result_image else ""
+        image_filename = os.path.basename(str(result_image)) if result_image else ""
 
         logger.info(
             "Resultat reconnaissance : status=%s, name=%s, score=%s",
@@ -107,32 +104,24 @@ def process_approach(client):
         except Exception:
             logger.exception("Echec de l'enregistrement en base.")
 
-<<<<<<< HEAD
-
-        image_file = result.get("image") or image_path
         recognition_payload = {
             "visitor": name,
             "authorized": status == "authorized",
-            "score": result.get("score"),
-            "image": os.path.basename(str(image_file)),
-        }
-        client.publish(RECOGNITION_TOPIC, json.dumps(recognition_payload), qos=1)
-        logger.info("Reconnaissance publiee sur %s : %s", RECOGNITION_TOPIC, recognition_payload)
-
-=======
-        recognition_payload = {
-            "visitor": name,
-            "authorized": (status == "authorized"),
             "score": round(float(score), 2) if score is not None else None,
             "image": image_filename,
         }
-        client.publish(RECOGNITION_TOPIC, json.dumps(recognition_payload), qos=1)
+
+        client.publish(
+            RECOGNITION_TOPIC,
+            json.dumps(recognition_payload),
+            qos=1,
+        )
+
         logger.info(
             "Reconnaissance publiee sur %s : %s",
             RECOGNITION_TOPIC,
             recognition_payload,
         )
->>>>>>> 2fb0615 (feat(ia): publish detailed JSON recognition payload over MQTT)
 
         if status == "authorized":
             command = "OPEN"
@@ -153,96 +142,46 @@ def process_approach(client):
 
 def on_connect(client, userdata, flags, reason_code, properties):
     """S'abonner au topic PIR après chaque connexion réussie."""
-
-    if reason_code.is_failure:
-        logger.error("Connexion MQTT refusee : %s", reason_code)
-        return
-
-    logger.info("Connecte au broker %s:%s", BROKER_HOST, BROKER_PORT)
-
-    result, message_id = client.subscribe(PIR_TOPIC, qos=1)
-
-    if result != mqtt.MQTT_ERR_SUCCESS:
-        logger.error("Impossible de demander l'abonnement au topic PIR.")
-        return
-
-    logger.info("Abonnement demande : %s", PIR_TOPIC)
+    if reason_code == 0:
+        client.subscribe(PIR_TOPIC, qos=1)
+        logger.info("Connecte au broker MQTT. Abonne a %s", PIR_TOPIC)
+    else:
+        logger.error("Connexion MQTT echouee : %s", reason_code)
 
 
-def on_subscribe(client, userdata, mid, reason_code_list, properties):
-    """Vérifier la réponse du broker à notre abonnement."""
-
-    if any(code.is_failure for code in reason_code_list):
-        logger.error("Abonnement refuse par le broker.")
-        return
-
-    logger.info("Abonnement PIR confirme. En attente d'une approche...")
-
-
-def on_message(client, userdata, message):
-    """Vérifier les messages reçus du capteur PIR."""
-
-    if message.retain:
-        logger.warning("Message conserve ignore.")
+def on_message(client, userdata, msg):
+    """Traiter les messages MQTT recus."""
+    if msg.topic != PIR_TOPIC:
         return
 
     try:
-        payload = message.payload.decode("utf-8")
-        data = json.loads(payload)
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        logger.warning("Message ignore : contenu JSON invalide.")
-        return
-
-    if not isinstance(data, dict):
-        logger.warning("Message ignore : un objet JSON est attendu.")
-        return
-
-    valid_approach = (
-        message.topic == PIR_TOPIC
-        and data.get("event") == "approach"
-        and data.get("source") == "esp32_pir"
-        and type(data.get("status")) is int
-        and data["status"] == 1
-    )
-
-    if not valid_approach:
-        logger.info("Message ignore : ce n'est pas l'approche attendue.")
-        return
-
-    logger.info("Approche PIR valide recue : %s", data)
-    process_approach(client)
+        data = json.loads(msg.payload.decode("utf-8"))
+        if data.get("event") == "approach":
+            threading.Thread(
+                target=process_approach,
+                args=(client,),
+                daemon=True,
+            ).start()
+    except Exception:
+        logger.exception("Erreur lors du traitement du message MQTT.")
 
 
-def start_mqtt_listener():
-    """Point d'entrée utilisé par main_ai.py."""
-
+def main():
     init_db()
-    logger.info("Base de donnees initialisee.")
 
     client = mqtt.Client(
         callback_api_version=mqtt.CallbackAPIVersion.VERSION2,
         client_id=CLIENT_ID,
-        protocol=mqtt.MQTTv311,
     )
 
     client.on_connect = on_connect
-    client.on_subscribe = on_subscribe
     client.on_message = on_message
 
-    client.reconnect_delay_set(min_delay=1, max_delay=30)
+    logger.info("Connexion au broker %s:%s", BROKER_HOST, BROKER_PORT)
 
-    try:
-        logger.info("Connexion a %s:%s...", BROKER_HOST, BROKER_PORT)
-
-        client.connect_async(BROKER_HOST, BROKER_PORT, keepalive=60)
-        client.loop_forever(retry_first_connection=True)
-
-    except KeyboardInterrupt:
-        logger.info("Arret demande par l'utilisateur.")
-
-    finally:
-        client.disconnect()
+    client.connect(BROKER_HOST, BROKER_PORT, 60)
+    client.loop_forever()
 
 
 if __name__ == "__main__":
-    start_mqtt_listener()
+    main()
