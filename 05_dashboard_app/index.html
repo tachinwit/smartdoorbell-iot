@@ -13,8 +13,61 @@
     <h1>SmartDoorbell IoT — Centre de Contrôle</h1>
     <div id="mqtt-status" class="badge disconnected">Broker : Déconnecté</div>
   </header>
-
+<!----------------------------------->
   <main class="container">
+<!-- KPI Dashboard -->
+<section class="kpi-grid">
+
+  <div class="kpi-card">
+    <div class="kpi-icon">🚪</div>
+    <div>
+      <p>Total passages</p>
+      <strong id="kpi-total">0</strong>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon">✅</div>
+    <div>
+      <p>Accès autorisés</p>
+      <strong id="kpi-authorized">0</strong>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-icon">🚨</div>
+    <div>
+      <p>Alertes intrusion</p>
+      <strong id="kpi-intrusions">0</strong>
+    </div>
+  </div>
+
+</section>
+<!-- ------------------------------>
+<!-- Bannière d'alerte intrusion -->
+<div id="alarm-banner" class="alarm-banner hidden">
+
+  <div class="alarm-content">
+    <span class="alarm-icon">🚨</span>
+
+    <div>
+      <h2>ALERTE INTRUSION !</h2>
+      <p>Une tentative d'accès non autorisée a été détectée.</p>
+    </div>
+  </div>
+
+  <button
+    id="btn-acknowledge"
+    class="btn-acknowledge"
+    onclick="acknowledgeAlarm()">
+    Acquitter l'alerte
+  </button>
+
+</div>
+
+
+
+    <!-- --------------------------------------->
     <!-- Bannière de notification visiteur (Membre 3) -->
     <div id="visitor-banner" class="visitor-banner hidden">
       <img id="visitor-banner-photo" class="visitor-banner-photo hidden" alt="Photo du visiteur" />

@@ -2,7 +2,10 @@
 
 import sqlite3
 from pathlib import Path
-from flask import Flask, jsonify, send_from_directory, abort, url_for
+#from flask import Flask, jsonify, send_from_directory, abort, url_for
+
+from flask import Flask, jsonify, send_from_directory, abort, url_for, request
+
 
 # Chemins des dossiers
 BASE_DIR = Path(__file__).resolve().parent
@@ -12,8 +15,18 @@ DB_PATH = PROJECT_DIR / "04_ia_python" / "smartdoorbell.db"
 CAPTURES_DIR = PROJECT_DIR / "04_ia_python" / "captures"
 
 app = Flask(__name__)
+#####-------------------------------------
 
+@app.after_request
+def add_cors_headers(response):
+    origin = request.headers.get("Origin", "")
 
+    if origin.startswith(("http://127.0.0.1:", "http://localhost:")):
+        response.headers["Access-Control-Allow-Origin"] = origin
+        response.headers["Vary"] = "Origin"
+
+    return response
+#-------------------------------------------
 # Connexion en lecture seule à SQLite
 def get_connection():
     if not DB_PATH.exists():

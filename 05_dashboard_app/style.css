@@ -187,3 +187,228 @@ ul li:last-child {
 .visitor-banner-text strong {
   font-size: 1.1rem;
 }
+/*-------------------------------KPI--------*/
+/* =========================
+   KPI DASHBOARD
+========================= */
+
+.kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 18px;
+  margin: 20px 0 30px;
+}
+
+.kpi-card {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  padding: 20px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  border-left: 5px solid #2563eb;
+  box-shadow: 0 3px 12px rgba(0,0,0,0.05);
+}
+
+.kpi-icon {
+  font-size: 30px;
+}
+
+.kpi-card p {
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0 0 5px;
+  display: block;
+  font-size: 14px;
+  color: #64748b;
+}
+
+.kpi-card strong {
+  display: block;
+  font-size: 28px;
+  color: #0f172a;
+}
+
+.kpi-card:nth-child(2) {
+  border-left-color: #16a34a;
+}
+
+.kpi-card:nth-child(3) {
+  border-left-color: #dc2626;
+}
+
+/* Responsive Mobile */
+@media (max-width: 650px) {
+  .kpi-grid {
+    grid-template-columns: 1fr;
+  }
+
+  body {
+    margin: 10px auto;
+    padding: 15px;
+  }
+}
+/*---------------------------------------*/
+
+/* ===============================
+   ALERTE INTRUSION
+================================ */
+
+.alarm-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  padding: 22px;
+  margin: 20px 0;
+  background: #fee2e2;
+  border: 2px solid #dc2626;
+  border-left: 8px solid #b91c1c;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(220, 38, 38, 0.15);
+}
+
+.alarm-banner.hidden {
+  display: none;
+}
+
+.alarm-content {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.alarm-icon {
+  font-size: 38px;
+}
+
+.alarm-content h2 {
+  color: #b91c1c;
+  margin: 0 0 5px;
+  font-size: 20px;
+}
+
+.alarm-content p {
+  color: #7f1d1d;
+  background: transparent;
+  border: none;
+  padding: 0;
+  margin: 0;
+  display: block;
+}
+
+.btn-acknowledge {
+  background: #b91c1c;
+  color: white;
+  border: none;
+  padding: 12px 18px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: bold;
+  white-space: nowrap;
+}
+
+.btn-acknowledge:hover {
+  background: #7f1d1d;
+}
+
+@media (max-width: 650px) {
+  .alarm-banner {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .btn-acknowledge {
+    width: 100%;
+  }
+}
+/*----media query-------------*/
+
+/* =================================
+   RESPONSIVE DESIGN - MOBILE
+================================= */
+
+@media screen and (max-width: 650px) {
+
+  body {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 15px;
+    border-radius: 0;
+  }
+
+  .topbar {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
+  .topbar h1 {
+    font-size: 21px;
+  }
+
+  .container {
+    width: 100%;
+    padding: 0;
+  }
+
+  .kpi-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .kpi-card {
+    width: 100%;
+  }
+
+  .status-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .controls {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+
+  .controls button {
+    width: 100%;
+    margin: 0;
+  }
+
+  .alarm-banner {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 16px;
+  }
+
+  .alarm-content {
+    align-items: flex-start;
+  }
+
+  .btn-acknowledge {
+    width: 100%;
+  }
+
+  .visitor-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .visitor-banner-photo {
+    width: 65px;
+    height: 65px;
+  }
+
+  .card {
+    padding: 15px;
+  }
+
+  .log-list {
+    max-height: 200px;
+  }
+}
