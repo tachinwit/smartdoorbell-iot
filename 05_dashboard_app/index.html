@@ -59,6 +59,31 @@
         <li>En attente d'événements...</li>
       </ul>
     </section>
+    <!-- Section 3 : Historique persistant SQLite -->
+    <section class="card">
+      <h2>Historique des passages</h2>
+
+      <p id="history-message">Chargement de l'historique...</p>
+
+      <div style="overflow-x: auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Visiteur</th>
+              <th>Statut</th>
+              <th>Score LBPH</th>
+              <th>Date et heure</th>
+            </tr>
+          </thead>
+          <tbody id="history-table-body">
+            <tr>
+              <td colspan="5">Chargement...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </main>
 
   <script src="realtime_alerts.js"></script>

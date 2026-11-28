@@ -12,6 +12,12 @@ DB_PATH = PROJECT_DIR / "04_ia_python" / "smartdoorbell.db"
 CAPTURES_DIR = PROJECT_DIR / "04_ia_python" / "captures"
 
 app = Flask(__name__)
+@app.after_request
+def add_cors_headers(response):
+    response.headers["Access-Control-Allow-Origin"] = "*"
+    response.headers["Access-Control-Allow-Methods"] = "GET, OPTIONS"
+    response.headers["Access-Control-Allow-Headers"] = "Content-Type"
+    return response
 
 
 # Connexion en lecture seule à SQLite
@@ -34,7 +40,7 @@ def get_logs():
         conn = get_connection()
 
         rows = conn.execute("""
-            SELECT id, visitor_name, status, image_path, timestamp
+            SELECT id, visitor_name, status, score, image_path, timestamp
             FROM access_logs
             ORDER BY timestamp DESC, id DESC
         """).fetchall()

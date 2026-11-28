@@ -27,10 +27,23 @@ def init_db():
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             visitor_name TEXT NOT NULL,
             status TEXT NOT NULL,
+            score REAL,
             image_path TEXT,
             timestamp TEXT NOT NULL
         )
     """)
+
+    # Migration : ajouter score aux anciennes bases si nécessaire
+    columns = [
+        row[1] for row in cursor.execute(
+            "PRAGMA table_info(access_logs)"
+        ).fetchall()
+    ]
+
+    if "score" not in columns:
+        cursor.execute(
+            "ALTER TABLE access_logs ADD COLUMN score REAL"
+        )
 
     conn.commit()
     conn.close()
@@ -55,17 +68,25 @@ def get_all_users():
     conn.close()
     return rows
 
-def log_access(visitor_name: str, status: str, image_path: str = ""):
+def log_access(visitor_name: str, status: str,
+               image_path: str = "", score=None):
     conn = get_connection()
     cursor = conn.cursor()
     now = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    cursor.execute(
-        "INSERT INTO access_logs (visitor_name, status, image_path, timestamp) VALUES (?, ?, ?, ?)",
-        (visitor_name, status, image_path, now)
-    )
+
+    cursor.execute("""
+        INSERT INTO access_logs
+        (visitor_name, status, score, image_path, timestamp)
+        VALUES (?, ?, ?, ?, ?)
+    """, (visitor_name, status, score, image_path, now))
+
     conn.commit()
     conn.close()
-    print(f"[DB] Passage enregistre : {visitor_name} | Statut : {status} | {now}")
+
+    print(
+        f"[DB] Passage enregistre : {visitor_name} | "
+        f"Statut : {status} | Score : {score} | {now}"
+    )
 
 if __name__ == "__main__":
     init_db()
