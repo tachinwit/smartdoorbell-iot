@@ -1,8 +1,8 @@
-\# Guide de Démonstration - SmartDoorbell IoT
+# Guide de Démonstration - SmartDoorbell IoT
 
 
 
-\## 1. Objectif
+## 1. Objectif
 
 
 
@@ -14,7 +14,7 @@ L'objectif est de présenter les composants du système, leur intégration visue
 
 
 
-\## 2. Architecture du projet
+## 2. Architecture du projet
 
 
 
@@ -22,13 +22,13 @@ Le projet SmartDoorbell IoT est organisé en quatre couches principales :
 
 
 
-\- Couche 1 : Système embarqué et simulation ESP32.
+- Couche 1 : Système embarqué et simulation ESP32.
 
-\- Couche 2 : Jumeau numérique 3D.
+- Couche 2 : Jumeau numérique 3D.
 
-\- Couche 3 : Traitement intelligent et communication MQTT.
+- Couche 3 : Traitement intelligent et communication MQTT.
 
-\- Couche 4 : Dashboard web de supervision.
+- Couche 4 : Dashboard web de supervision.
 
 
 
@@ -36,7 +36,7 @@ L'objectif de l'intégration finale est de centraliser la visualisation des info
 
 
 
-\## 3. Présentation du Dashboard
+## 3. Présentation du Dashboard
 
 
 
@@ -44,15 +44,15 @@ Le Dashboard web contient plusieurs composants :
 
 
 
-\- Indicateur de connexion MQTT.
+- Indicateur de connexion MQTT.
 
-\- Informations relatives à l'état du système.
+- Informations relatives à l'état du système.
 
-\- Bannière de notification des événements de reconnaissance.
+- Bannière de notification des événements de reconnaissance.
 
-\- Journal des événements.
+- Journal des événements.
 
-\- Intégration d'une visualisation 3D.
+- Intégration d'une visualisation 3D.
 
 
 
@@ -60,7 +60,7 @@ Les composants ont été vérifiés à travers l'inspection des fichiers de l'in
 
 
 
-\## 4. Intégration du Jumeau Numérique 3D
+## 4. Intégration du Jumeau Numérique 3D
 
 
 
@@ -72,13 +72,13 @@ Cette intégration comprend :
 
 
 
-\- Un Canvas dédié à la visualisation 3D.
+- Un Canvas dédié à la visualisation 3D.
 
-\- Une scène Three.js.
+- Une scène Three.js.
 
-\- Des styles dédiés dans `style.css`.
+- Des styles dédiés dans `style.css`.
 
-\- L'intégration de la scène dans `index.html`.
+- L'intégration de la scène dans `index.html`.
 
 
 
@@ -90,7 +90,7 @@ Cette scène constitue une visualisation de présentation et ne pilote pas direc
 
 
 
-\## 5. Vérifications réalisées
+## 5. Vérifications réalisées
 
 
 
@@ -98,65 +98,57 @@ Les vérifications documentaires ont porté sur les fichiers de l'intégration f
 
 
 
-\### Éléments vérifiés
+### Éléments vérifiés
 
 
 
-\- Présence des composants principaux dans `index.html`.
+- Présence des composants principaux dans `index.html`.
 
-\- Présence des styles du Dashboard dans `style.css`.
+- Présence des styles du Dashboard dans `style.css`.
 
-\- Présence de `scene\_m5.js`.
+- Présence de `scene\_m5.js`.
 
-\- Intégration de la scène 3D dans l'interface.
+- Intégration de la scène 3D dans l'interface.
 
-\- Vérification visuelle de l'affichage de la scène 3D dans un environnement local.
+- Vérification visuelle de l'affichage de la scène 3D dans un environnement local.
 
-\- Présence de `api\_logs.py`, qui fournit des routes API pour consulter les données SQLite.
-
-
-
-\### Éléments non validés
+- Présence de `api\_logs.py`, qui fournit des routes API pour consulter les données SQLite.
 
 
 
-\- Fonctionnement complet et simultané des quatre couches.
-
-\- Intégration effective de l'historique SQLite dans l'interface frontend.
-
-\- Validation complète de la communication entre les différents composants.
-
-\- Démonstration fonctionnelle complète des scénarios du système.
+### Éléments non validés
 
 
 
-\## 6. Anomalies détectées
+- Fonctionnement complet et simultané des quatre couches.
+
+- Intégration effective de l'historique SQLite dans l'interface frontend.
+
+- Validation complète de la communication entre les différents composants.
+
+- Démonstration fonctionnelle complète des scénarios du système.
 
 
 
-Lors de la vérification de l'intégration, des marqueurs de conflits Git ont été détectés dans certains fichiers :
+## 6. Anomalies détectées
+
+Lors de la revue statique des fichiers de l'intégration, des marqueurs de conflits Git ont été identifiés dans les fichiers suivants :
+
+- `05_dashboard_app/app.js`
+- `04_ia_python/mqtt_handler.py`
+
+Dans `app.js`, le conflit concerne un bloc de traitement des messages MQTT liés aux événements d'approche et de reconnaissance.
+
+Dans `mqtt_handler.py`, deux zones de conflit ont été identifiées. La première ne contient pas de différence de code apparente entre les deux versions. La seconde concerne la construction du payload de reconnaissance.
+
+Ces conflits nécessitent une revue et une résolution avant de considérer les fichiers concernés comme finalisés.
+
+La revue statique effectuée ne permet pas de confirmer le fonctionnement complet de l'intégration.
+## 7. Déroulement de la présentation
 
 
 
-\- `05\_dashboard\_app/app.js`
-
-\- `04\_ia\_python/mqtt\_handler.py`
-
-
-
-Ces anomalies nécessitent une vérification et une résolution par les membres responsables des fichiers concernés avant la validation globale du système.
-
-
-
-La présence de ces anomalies ne permet pas de confirmer le fonctionnement complet de l'intégration.
-
-
-
-\## 7. Déroulement de la présentation
-
-
-
-\### Étape 1 : Présentation de l'architecture
+### Étape 1 : Présentation de l'architecture
 
 
 
@@ -164,7 +156,7 @@ Présenter les quatre couches du projet et expliquer brièvement le rôle de cha
 
 
 
-\### Étape 2 : Présentation du Dashboard
+### Étape 2 : Présentation du Dashboard
 
 
 
@@ -172,7 +164,7 @@ Présenter la structure de l'interface web et ses différents composants.
 
 
 
-\### Étape 3 : Présentation du Jumeau Numérique 3D
+### Étape 3 : Présentation du Jumeau Numérique 3D
 
 
 
@@ -180,7 +172,7 @@ Présenter la visualisation 3D intégrée au Dashboard et expliquer son rôle da
 
 
 
-\### Étape 4 : Présentation des vérifications
+### Étape 4 : Présentation des vérifications
 
 
 
@@ -188,7 +180,7 @@ Présenter les éléments vérifiés, les résultats obtenus ainsi que les anoma
 
 
 
-\### Étape 5 : Perspectives d'amélioration
+### Étape 5 : Perspectives d'amélioration
 
 
 
@@ -196,7 +188,7 @@ Présenter les points nécessitant une validation complémentaire après la rés
 
 
 
-\## 8. Conclusion
+## 8. Conclusion
 
 
 
