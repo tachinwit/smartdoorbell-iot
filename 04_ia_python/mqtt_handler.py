@@ -29,7 +29,7 @@ logger = logging.getLogger(__name__)
 
 
 def capture_visitor():
-    """Capturer une image avec la webcam et retourner son chemin."""
+    """Ouvrir la webcam avec apercu visuel en direct pendant 3s et capturer."""
     logger.info("Ouverture de la webcam...")
     camera = cv2.VideoCapture(0)
 
@@ -41,13 +41,29 @@ def capture_visitor():
             )
 
         frame = None
-        deadline = time.monotonic() + 3
+        deadline = time.monotonic() + 3.0
+        window_name = "Camera SmartDoorbell - Verification en cours"
 
         while time.monotonic() < deadline:
             success, current_frame = camera.read()
             if success and current_frame is not None:
                 frame = current_frame
-            time.sleep(0.05)
+                preview = current_frame.copy()
+                remaining = max(0.0, deadline - time.monotonic())
+                cv2.putText(
+                    preview,
+                    f"Analyse visiteur... {remaining:.1f}s",
+                    (20, 40),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.9,
+                    (0, 255, 0),
+                    2,
+                )
+                cv2.imshow(window_name, preview)
+                cv2.waitKey(1)
+            time.sleep(0.03)
+
+        cv2.destroyAllWindows()
 
         if frame is None:
             raise RuntimeError("La webcam ne fournit aucune image.")
@@ -60,6 +76,7 @@ def capture_visitor():
         return image_path
 
     finally:
+        cv2.destroyAllWindows()
         camera.release()
         logger.info("Webcam liberee.")
 
@@ -68,7 +85,7 @@ processing_lock = threading.Lock()
 
 
 def process_approach(client):
-    """Capturer, reconnaître, journaliser puis publier la reconnaissance et OPEN/ALARM."""
+    """Capturer, reconnaitre, afficher sur Dashboard et decider acces direct ou attente."""
     if not processing_lock.acquire(blocking=False):
         logger.warning("Traitement deja en cours, evenement ignore.")
         return
@@ -84,6 +101,8 @@ def process_approach(client):
         result_image = result.get("image") or image_path
         image_filename = os.path.basename(result_image) if result_image else ""
 
+        authorized = (status == "authorized")
+
         logger.info(
             "Resultat reconnaissance : status=%s, name=%s, score=%s",
             status,
@@ -98,8 +117,8 @@ def process_approach(client):
             logger.exception("Echec de l'enregistrement en base.")
 
         recognition_payload = {
-            "visitor": name,
-            "authorized": (status == "authorized"),
+            "visitor": name if authorized else "Visiteur Inconnu",
+            "authorized": authorized,
             "score": round(float(score), 2) if score is not None else None,
             "image": image_filename,
         }
@@ -110,21 +129,22 @@ def process_approach(client):
             recognition_payload,
         )
 
-        command = "OPEN" if status == "authorized" else "ALARM"
-        client.publish(CMD_TOPIC, command, qos=1)
-        logger.info("Commande publiee sur %s : %s", CMD_TOPIC, command)
+        if authorized:
+            # Acces direct automatique pour les personnes reconnues
+            client.publish(CMD_TOPIC, "OPEN", qos=1)
+            logger.info("Acces direct : commande OPEN publiee sur %s", CMD_TOPIC)
+        else:
+            # Visiteur inconnu : on attend la decision de l'utilisateur sur le Dashboard
+            logger.info("Visiteur inconnu : en attente de decision manuelle sur le Dashboard.")
 
     except Exception:
         logger.exception("Erreur pendant le traitement de l'approche.")
-        client.publish(CMD_TOPIC, "ALARM", qos=1)
-        logger.info("Commande ALARM publiee apres erreur.")
 
     finally:
         processing_lock.release()
 
 
 def on_connect(client, userdata, flags, reason_code, properties):
-    """S'abonner au topic PIR après chaque connexion réussie."""
     if reason_code.is_failure:
         logger.error("Connexion MQTT refusee : %s", reason_code)
         return
@@ -139,7 +159,6 @@ def on_connect(client, userdata, flags, reason_code, properties):
 
 
 def on_subscribe(client, userdata, mid, reason_code_list, properties):
-    """Vérifier la réponse du broker à notre abonnement."""
     if any(code.is_failure for code in reason_code_list):
         logger.error("Abonnement refuse par le broker.")
         return
@@ -148,7 +167,6 @@ def on_subscribe(client, userdata, mid, reason_code_list, properties):
 
 
 def on_message(client, userdata, message):
-    """Vérifier les messages reçus du capteur PIR."""
     if message.retain:
         logger.warning("Message conserve ignore.")
         return
@@ -173,7 +191,6 @@ def on_message(client, userdata, message):
     )
 
     if not valid_approach:
-        logger.info("Message ignore : ce n'est pas l'approche attendue.")
         return
 
     logger.info("Approche PIR valide recue : %s", data)
@@ -181,7 +198,6 @@ def on_message(client, userdata, message):
 
 
 def start_mqtt_listener():
-    """Point d'entrée utilisé par main_ai.py."""
     init_db()
     logger.info("Base de donnees initialisee.")
 

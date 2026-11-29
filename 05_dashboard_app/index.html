@@ -5,17 +5,16 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>SmartDoorbell IoT : Dashboard de Supervision</title>
   <link rel="stylesheet" href="style.css" />
-  <!-- Client MQTT via WebSockets -->
   <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
 </head>
 <body>
   <header class="topbar">
-    <h1>SmartDoorbell IoT — Centre de Contrôle</h1>
+    <h1>SmartDoorbell IoT - Centre de Contrôle</h1>
     <div id="mqtt-status" class="badge disconnected">Broker : Déconnecté</div>
   </header>
 
   <main class="container">
-    <!-- Bannière de notification visiteur (Membre 3) -->
+    <!-- Bannière de notification rapide -->
     <div id="visitor-banner" class="visitor-banner hidden">
       <img id="visitor-banner-photo" class="visitor-banner-photo hidden" alt="Photo du visiteur" />
       <div class="visitor-banner-text">
@@ -24,9 +23,35 @@
         <span id="visitor-banner-time">--:--:--</span>
       </div>
     </div>
-    <!-- Section 1 : État en direct & Commandes manuelles (Membre 1) -->
+
+    <!-- Section 1 : Aperçu Caméra & Décision de l'Utilisateur -->
+    <section class="card" id="decision-card">
+      <h2>Visiteur à la Porte Caméra & Décision</h2>
+      <div style="display: flex; gap: 20px; align-items: center; flex-wrap: wrap;">
+        <div style="width: 240px; height: 180px; background: #1e293b; border-radius: 8px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #94a3b8; font-size: 0.9rem;">
+          <img id="door-camera-photo" src="" alt="Capture visiteur" style="width: 100%; height: 100%; object-fit: cover; display: none;" />
+          <span id="door-camera-placeholder">Aucune capture récente</span>
+        </div>
+
+        <div style="flex: 1; min-width: 240px;">
+          <p style="margin: 0 0 8px 0;"><strong>Identité détectée :</strong> <span id="decision-visitor-name">En attente de détection PIR...</span></p>
+          <p style="margin: 0 0 14px 0;"><strong>Statut d'accès :</strong> <span id="decision-access-mode">—</span></p>
+
+          <div class="controls" id="decision-actions">
+            <button id="btn-open" class="btn btn-open" onclick="sendDoorCommand('OPEN')">
+              Autoriser & Ouvrir (OPEN)
+            </button>
+            <button id="btn-alarm" class="btn btn-alarm" onclick="sendDoorCommand('ALARM')">
+              Refuser & Alarme (ALARM)
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2 : État en direct des capteurs et actionneurs -->
     <section class="card">
-      <h2>Contrôle & État de la Porte</h2>
+      <h2>État Temps Réel du Système</h2>
       <div class="status-grid">
         <div class="status-box">
           <span class="label">Serrure</span>
@@ -41,18 +66,9 @@
           <strong id="visitor-state">Aucun</strong>
         </div>
       </div>
-
-      <div class="controls">
-        <button id="btn-open" class="btn btn-open" onclick="sendDoorCommand('OPEN')">
-          Ouvrir la porte (OPEN)
-        </button>
-        <button id="btn-alarm" class="btn btn-alarm" onclick="sendDoorCommand('ALARM')">
-          Déclencher l'alarme (ALARM)
-        </button>
-      </div>
     </section>
 
-    <!-- Section 2 : Journal des alertes temps réel (Membre 3) -->
+    <!-- Section 3 : Journal des alertes temps réel -->
     <section class="card">
       <h2>Activité en Direct (MQTT)</h2>
       <ul id="live-logs" class="log-list">

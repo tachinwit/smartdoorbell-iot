@@ -33,16 +33,25 @@ client.on("message", (topic, message) => {
   } catch (e) {}
 
   const action = (data && data.action) ? data.action : payloadStr;
+  const decisionCard = document.getElementById("decision-card");
+  const decisionAccessMode = document.getElementById("decision-access-mode");
 
   if (action === "OPEN") {
     doorStateEl.textContent = "OUVERTE";
-    addLiveLog("Commande exécutée : Ouverture de la porte.");
+    if (decisionCard) decisionCard.style.border = "2px solid #16a34a";
+    if (decisionAccessMode) {
+      decisionAccessMode.innerHTML = "<strong style='color:#16a34a;'>Porte ouverte (Accès validé)</strong>";
+    }
+    addLiveLog("Commande exécutée : Ouverture de la porte (Wokwi + Jumeau 3D).");
     setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
   } else if (action === "ALARM") {
     doorStateEl.textContent = "ALERTE ACTIVE";
-    addLiveLog("ALERTE : Sirène déclenchée !");
-  } else {
-    addLiveLog(`Message brut [${topic}] : ${payloadStr}`);
+    if (decisionCard) decisionCard.style.border = "2px solid #dc2626";
+    if (decisionAccessMode) {
+      decisionAccessMode.innerHTML = "<strong style='color:#dc2626;'>Alarme déclenchée (Accès refusé)</strong>";
+    }
+    addLiveLog("ALERTE : Sirène déclenchée (Wokwi + Jumeau 3D) !");
+    setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
   }
 });
 
@@ -52,6 +61,7 @@ function sendDoorCommand(actionType) {
     return;
   }
   client.publish(TOPIC_CMD, actionType, { qos: 1 });
+  addLiveLog(`Décision utilisateur envoyée : ${actionType}`);
 }
 
 function addLiveLog(text) {
