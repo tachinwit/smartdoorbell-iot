@@ -1,23 +1,21 @@
 const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
 const TOPIC_CMD = "smartdoorbell/uca/home/door/cmd";
 
-
 const statusBadge = document.getElementById("mqtt-status");
 const doorStateEl = document.getElementById("door-state");
-const pirStateEl = document.getElementById("pir-state");
-const visitorStateEl = document.getElementById("visitor-state");
 const liveLogsEl = document.getElementById("live-logs");
 
-// Connexion au broker MQTT via WebSockets
 const client = mqtt.connect(BROKER_URL);
 
 client.on("connect", () => {
   statusBadge.textContent = "Broker : Connecté (HiveMQ)";
   statusBadge.className = "badge connected";
-  addLiveLog("Connexion établie avec le broker MQTT.");
+  addLiveLog("Connexion établie avec le broker MQTT (HiveMQ).");
 
-  client.subscribe(TOPIC_CMD);
-  initRealtimeAlerts(client);
+  client.subscribe(TOPIC_CMD, { qos: 1 });
+  if (typeof initRealtimeAlerts === "function") {
+    initRealtimeAlerts(client);
+  }
 });
 
 client.on("close", () => {
@@ -26,59 +24,44 @@ client.on("close", () => {
 });
 
 client.on("message", (topic, message) => {
+  if (topic !== TOPIC_CMD) return;
+
   const payloadStr = message.toString().trim();
   let data = null;
-
   try {
     data = JSON.parse(payloadStr);
-  } catch (e) {
-    // Le message est une chaîne brute (ex: "OPEN" ou "ALARM")
-  }
+  } catch (e) {}
 
-<<<<<<< HEAD
- 
-=======
-  if (topic === TOPIC_APPROACH) {
-    pirStateEl.textContent = "MOUVEMENT DÉTECTÉ";
-    addLiveLog("Capteur PIR : approche détectée devant la porte.");
-    setTimeout(() => { pirStateEl.textContent = "CALME"; }, 4000);
-    return;
-  }
+  const action = (data && data.action) ? data.action : payloadStr;
+  const decisionCard = document.getElementById("decision-card");
+  const decisionAccessMode = document.getElementById("decision-access-mode");
 
-  if (topic === TOPIC_RECOGNITION && data) {
-    const name = data.visitor || "Inconnu";
-    const scoreInfo = data.score !== null && data.score !== undefined ? ` — score ${data.score}` : "";
-    visitorStateEl.textContent = data.authorized ? `${name} (Autorisé)` : `${name} (Intrus)`;
-    addLiveLog(`IA Vision : ${name} — ${data.authorized ? "Accès autorisé" : "Accès refusé"}${scoreInfo}`);
-    return;
-  }
-
->>>>>>> 2fb0615 (feat(ia): publish detailed JSON recognition payload over MQTT)
-  if (topic === TOPIC_CMD) {
-    const action = (data && data.action) ? data.action : payloadStr;
-
-    if (action === "OPEN") {
-      doorStateEl.textContent = "OUVERTE";
-      addLiveLog("Commande exécutée : Ouverture de la porte.");
-      setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
-    } else if (action === "ALARM") {
-      doorStateEl.textContent = "ALERTE ACTIVE";
-      addLiveLog("ALERTE : Sirène déclenchée !");
-    } else {
-      addLiveLog(`Message brut [${topic}] : ${payloadStr}`);
+  if (action === "OPEN") {
+    doorStateEl.textContent = "OUVERTE";
+    if (decisionCard) decisionCard.style.border = "2px solid #16a34a";
+    if (decisionAccessMode) {
+      decisionAccessMode.innerHTML = "<strong style='color:#16a34a;'>Porte ouverte (Accès validé)</strong>";
     }
+    addLiveLog("Commande exécutée : Ouverture de la porte (Wokwi + Jumeau 3D).");
+    setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
+  } else if (action === "ALARM") {
+    doorStateEl.textContent = "ALERTE ACTIVE";
+    if (decisionCard) decisionCard.style.border = "2px solid #dc2626";
+    if (decisionAccessMode) {
+      decisionAccessMode.innerHTML = "<strong style='color:#dc2626;'>Alarme déclenchée (Accès refusé)</strong>";
+    }
+    addLiveLog("ALERTE : Sirène déclenchée (Wokwi + Jumeau 3D) !");
+    setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
   }
 });
 
-// Envoi des commandes manuelles depuis les boutons du Dashboard
 function sendDoorCommand(actionType) {
   if (!client.connected) {
     alert("Le broker MQTT n'est pas connecté !");
     return;
   }
-
-  client.publish(TOPIC_CMD, actionType);
-  console.log("Commande publiée :", actionType);
+  client.publish(TOPIC_CMD, actionType, { qos: 1 });
+  addLiveLog(`Décision utilisateur envoyée : ${actionType}`);
 }
 
 function addLiveLog(text) {

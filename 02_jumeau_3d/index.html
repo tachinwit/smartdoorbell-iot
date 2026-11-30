@@ -1,68 +1,74 @@
 <!DOCTYPE html>
 <html lang="fr">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-
-    <title>Smart Doorbell - Jumeau Numérique 3D</title>
-
-    <link rel="stylesheet" href="style.css">
-
-    <!-- Three.js -->
-    <script type="importmap">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SmartDoorbell IoT — Jumeau Numérique 3D</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+  <script type="importmap">
     {
-        "imports": {
-            "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"
-        }
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
     }
-    </script>
-
-    <!-- MQTT.js -->
-    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
-
+  </script>
 </head>
-
 <body>
+  <div id="canvas-container"></div>
 
-    <header>
-        <h1>Smart Doorbell</h1>
-        <p>Jumeau Numérique 3D</p>
-    </header>
+  <!-- Barre supérieure compacte -->
+  <header class="hud-topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <h1>Jumeau Numérique 3D</h1>
+        <p>Supervision spatiale temps réel (UCA)</p>
+      </div>
+    </div>
+    <div id="mqtt-badge" class="status-pill disconnected">HiveMQ : Déconnecté</div>
+  </header>
 
-    <main>
+  <!-- Panneau bas compact (sans boutons OPEN/ALARM, laisse la scène 3D totalement dégagée) -->
+  <footer class="hud-bottom-bar">
+    <!-- Télémétrie compacte -->
+    <div class="hud-card telemetry-card">
+      <div class="telemetry-grid">
+        <div class="metric-item">
+          <span class="lbl">Serrure</span>
+          <strong id="hud-door" class="val-neutral">FERMÉE (0°)</strong>
+        </div>
+        <div class="metric-item">
+          <span class="lbl">Capteur PIR</span>
+          <strong id="hud-pir" class="val-neutral">CALME</strong>
+        </div>
+        <div class="metric-item">
+          <span class="lbl">Visiteur IA</span>
+          <strong id="hud-visitor" class="val-neutral">En attente</strong>
+        </div>
+        <div class="metric-item">
+          <span class="lbl">LED Sonnette</span>
+          <strong id="hud-led" class="val-blue">VEILLE (BLEU)</strong>
+        </div>
+      </div>
+      <div id="hud-log" class="mini-log">Jumeau 3D prêt — Utilisez la souris pour pivoter/zoomer.</div>
+    </div>
 
-        <section class="dashboard">
+    <!-- Caméras & Simulation PIR uniquement -->
+    <div class="hud-card controls-card">
+      <div class="btn-group">
+        <button class="hud-btn" onclick="setCameraPreset('entrance')">Vue Entrée</button>
+        <button class="hud-btn" onclick="setCameraPreset('doorbell')">Zoom Sonnette</button>
+        <button class="hud-btn" onclick="setCameraPreset('top')">Vue Aérienne</button>
+      </div>
+      <div class="btn-group">
+        <button class="hud-btn btn-sim" onclick="simulateApproach()">Simuler Approche PIR</button>
+        <button class="hud-btn btn-reset" onclick="resetScene()">Réinitialiser</button>
+      </div>
+    </div>
+  </footer>
 
-            <h2>Contrôle de la porte</h2>
-
-            <div class="status-box">
-                <span class="indicator" id="indicator"></span>
-                <span id="doorStatus">Porte fermée</span>
-            </div>
-
-            <button id="openBtn" class="open-btn">
-                Ouvrir la porte
-            </button>
-
-            <button id="closeBtn" class="close-btn">
-                Fermer la porte
-            </button>
-
-            <div class="connection">
-                <span id="connection">MQTT : Déconnecté</span>
-            </div>
-
-        </section>
-
-        <section class="scene-container">
-            <canvas id="scene"></canvas> <!--crée une surface de dessin dans la page web.-->
-        </section>
-
-    </main>
-
-    <script type="module" src="script.js"></script>
-
+  <script type="module" src="script.js"></script>
 </body>
-
 </html>
