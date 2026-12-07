@@ -1,17 +1,28 @@
-const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
+const API_BASE_URL = "http://127.0.0.1:5000";
 const TOPIC_CMD = "smartdoorbell/uca/home/door/cmd";
 
-const statusBadge = document.getElementById("mqtt-status");
+const mqttStatusEl = document.getElementById("mqtt-status");
 const doorStateEl = document.getElementById("door-state");
 const liveLogsEl = document.getElementById("live-logs");
 
-const client = mqtt.connect(BROKER_URL);
+const cfg = window.MQTT_CONFIG || {
+  brokerUrl: "wss://ge11fedf.aka.eu-central-1.emqxsl.com:8084/mqtt",
+  username: "dashboard_user",
+  password: "",
+};
+
+const client = mqtt.connect(cfg.brokerUrl, {
+  username: cfg.username,
+  password: cfg.password,
+  clean: true,
+  reconnectPeriod: 2000,
+});
 
 client.on("connect", () => {
-  statusBadge.textContent = "Broker : Connecté (HiveMQ)";
-  statusBadge.className = "badge connected";
-  addLiveLog("Connexion établie avec le broker MQTT (HiveMQ).");
-
+  if (mqttStatusEl) {
+    mqttStatusEl.textContent = "Broker : Connecté (EMQX TLS)";
+    mqttStatusEl.className = "badge connected";
+  }
   client.subscribe(TOPIC_CMD, { qos: 1 });
   if (typeof initRealtimeAlerts === "function") {
     initRealtimeAlerts(client);
@@ -19,57 +30,54 @@ client.on("connect", () => {
 });
 
 client.on("close", () => {
-  statusBadge.textContent = "Broker : Déconnecté";
-  statusBadge.className = "badge disconnected";
+  if (mqttStatusEl) {
+    mqttStatusEl.textContent = "Broker : Déconnecté";
+    mqttStatusEl.className = "badge disconnected";
+  }
 });
 
 client.on("message", (topic, message) => {
   if (topic !== TOPIC_CMD) return;
-
-  const payloadStr = message.toString().trim();
-  let data = null;
+  let action = message.toString().trim();
   try {
-    data = JSON.parse(payloadStr);
+    const parsed = JSON.parse(action);
+    if (parsed && parsed.action) action = parsed.action;
   } catch (e) {}
 
-  const action = (data && data.action) ? data.action : payloadStr;
-  const decisionCard = document.getElementById("decision-card");
-  const decisionAccessMode = document.getElementById("decision-access-mode");
-
-  if (action === "OPEN") {
-    doorStateEl.textContent = "OUVERTE";
-    if (decisionCard) decisionCard.style.border = "2px solid #16a34a";
-    if (decisionAccessMode) {
-      decisionAccessMode.innerHTML = "<strong style='color:#16a34a;'>Porte ouverte (Accès validé)</strong>";
-    }
-    addLiveLog("Commande exécutée : Ouverture de la porte (Wokwi + Jumeau 3D).");
-    setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
-  } else if (action === "ALARM") {
-    doorStateEl.textContent = "ALERTE ACTIVE";
-    if (decisionCard) decisionCard.style.border = "2px solid #dc2626";
-    if (decisionAccessMode) {
-      decisionAccessMode.innerHTML = "<strong style='color:#dc2626;'>Alarme déclenchée (Accès refusé)</strong>";
-    }
-    addLiveLog("ALERTE : Sirène déclenchée (Wokwi + Jumeau 3D) !");
-    setTimeout(() => { doorStateEl.textContent = "FERMÉE"; }, 4000);
+  if (action === "OPEN" && doorStateEl) {
+    doorStateEl.textContent = "OUVERTE (90°)";
+    doorStateEl.style.color = "#16a34a";
+    setTimeout(() => {
+      doorStateEl.textContent = "FERMÉE";
+      doorStateEl.style.color = "";
+    }, 4000);
+  } else if (action === "ALARM" && doorStateEl) {
+    doorStateEl.textContent = "VERROUILLÉE + ALARME";
+    doorStateEl.style.color = "#dc2626";
+    setTimeout(() => {
+      doorStateEl.textContent = "FERMÉE";
+      doorStateEl.style.color = "";
+    }, 4000);
   }
 });
 
-function sendDoorCommand(actionType) {
-  if (!client.connected) {
-    alert("Le broker MQTT n'est pas connecté !");
+// Envoi des commandes manuelles avec horodatage Unix anti-rejeu (ts)
+window.sendDoorCommand = function (action) {
+  if (!client || !client.connected) {
+    alert("Broker MQTT non connecté.");
     return;
   }
-  client.publish(TOPIC_CMD, actionType, { qos: 1 });
-  addLiveLog(`Décision utilisateur envoyée : ${actionType}`);
-}
 
-function addLiveLog(text) {
-  if (liveLogsEl.children.length === 1 && liveLogsEl.children[0].textContent.includes("En attente")) {
-    liveLogsEl.innerHTML = "";
+  const payload = JSON.stringify({
+    action: action,
+    ts: Math.floor(Date.now() / 1000),
+  });
+
+  client.publish(TOPIC_CMD, payload, { qos: 1 });
+
+  if (liveLogsEl) {
+    const li = document.createElement("li");
+    li.textContent = `[${new Date().toLocaleTimeString()}] Commande manuelle envoyée : ${action}`;
+    liveLogsEl.prepend(li);
   }
-  const li = document.createElement("li");
-  const time = new Date().toLocaleTimeString();
-  li.textContent = `[${time}] ${text}`;
-  liveLogsEl.prepend(li);
-}
+};

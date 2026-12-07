@@ -1,8 +1,16 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { MQTT_CONFIG } from "./config.js";
 
-// --- CONFIGURATION MQTT ---
-const BROKER_URL = "wss://broker.hivemq.com:8884/mqtt";
+// --- CONFIGURATION MQTT EMQX CLOUD ---
+const BROKER_URL = "wss://ge11fedf.aka.eu-central-1.emqxsl.com:8084/mqtt";
+const MQTT_OPTIONS = {
+  username: "dashboard_user",
+  password: "dashboarddash", 
+  clean: true,
+  reconnectPeriod: 2000
+};
+mqtt.connect(MQTT_CONFIG.brokerUrl, { username: MQTT_CONFIG.username, password: MQTT_CONFIG.password, clean: true })
 const TOPIC_APPROACH = "smartdoorbell/uca/home/door/approach";
 const TOPIC_RECOGNITION = "smartdoorbell/uca/home/door/recognition";
 const TOPIC_CMD = "smartdoorbell/uca/home/door/cmd";
@@ -352,18 +360,18 @@ window.resetScene = function () {
   hudLog.textContent = "Scène 3D réinitialisée.";
 };
 
-// --- CONNEXION MQTT HIVEMQ ---
-const client = mqtt.connect(BROKER_URL);
+// --- CONNEXION MQTT EMQX CLOUD ---
+const client = mqtt.connect(BROKER_URL, MQTT_OPTIONS);
 
 client.on("connect", () => {
-  mqttBadge.textContent = "HiveMQ : Connecté";
+  mqttBadge.textContent = "EMQX TLS : Connecté";
   mqttBadge.className = "status-pill connected";
-  hudLog.textContent = "Jumeau 3D synchronisé avec HiveMQ Cloud.";
+  hudLog.textContent = "Jumeau 3D synchronisé avec EMQX Cloud (WSS 8084).";
   client.subscribe([TOPIC_APPROACH, TOPIC_RECOGNITION, TOPIC_CMD], { qos: 1 });
 });
 
 client.on("close", () => {
-  mqttBadge.textContent = "HiveMQ : Déconnecté";
+  mqttBadge.textContent = "EMQX TLS : Déconnecté";
   mqttBadge.className = "status-pill disconnected";
 });
 

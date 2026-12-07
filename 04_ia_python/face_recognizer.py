@@ -1,14 +1,12 @@
-import cv2
-import os
-import time
 import argparse
+import time
+from datetime import datetime
+from pathlib import Path
+
+import cv2
 import numpy as np
 
-from pathlib import Path
-from datetime import datetime
-
-# 1-CONFIGURATION
-
+# 1 - CONFIGURATION
 BASE_DIR = Path(__file__).resolve().parent
 
 KNOWN_FACES_DIR = BASE_DIR / "known_faces"
@@ -19,138 +17,122 @@ KNOWN_FACES_DIR.mkdir(parents=True, exist_ok=True)
 CAPTURES_DIR.mkdir(parents=True, exist_ok=True)
 TEST_IMAGES_DIR.mkdir(parents=True, exist_ok=True)
 
-CASCADE_PATH = (
-    cv2.data.haarcascades
-    + "haarcascade_frontalface_default.xml"
-)
+FACE_CASCADE_PATH = cv2.data.haarcascades + "haarcascade_frontalface_default.xml"
+EYE_CASCADE_PATH = cv2.data.haarcascades + "haarcascade_eye.xml"
 
-face_detector = cv2.CascadeClassifier(CASCADE_PATH)
+face_detector = cv2.CascadeClassifier(FACE_CASCADE_PATH)
+eye_detector = cv2.CascadeClassifier(EYE_CASCADE_PATH)
 
-CONFIDENCE_THRESHOLD = 85  # Seuil expérimental à calibrer
+CONFIDENCE_THRESHOLD = 85  # Seuil LBPH (plus bas = plus strict)
 FACE_SIZE = (200, 200)
 
 
-# 2-OUTILS
-
+# 2 - OUTILS & ANTI-SPOOFING
 def detect_faces_in_frame(frame):
     """Détecte les visages dans une image."""
-
     if frame is None or face_detector.empty():
         return []
 
     gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-
-    faces = face_detector.detectMultiScale(
+    return face_detector.detectMultiScale(
         gray,
         scaleFactor=1.1,
         minNeighbors=5,
-        minSize=(30, 30)
+        minSize=(30, 30),
     )
 
-    return faces
+
+def check_liveness_single(face_gray):
+    """Vérifie la netteté Laplacienne et la présence d'yeux détectables."""
+    if face_gray is None or face_gray.size == 0:
+        return False, "Visage invalide"
+
+    laplacian_var = cv2.Laplacian(face_gray, cv2.CV_64F).var()
+    if laplacian_var < 35.0:
+        return False, f"Image trop floue / ecran detecte (nettete={laplacian_var:.1f})"
+
+    upper_face = face_gray[0:int(face_gray.shape[0] * 0.6), :]
+    eyes = eye_detector.detectMultiScale(
+        upper_face,
+        scaleFactor=1.1,
+        minNeighbors=4,
+        minSize=(20, 20),
+    )
+    if len(eyes) < 1:
+        return False, "Aucun oeil detecte (spoofing suspecte)"
+
+    return True, "Vivacite validee"
+
+
+def check_temporal_liveness(frames_gray, face_boxes):
+    """Vérifie un mouvement naturel ou un clignement sur une séquence de trames."""
+    if len(frames_gray) < 2 or len(face_boxes) < 2:
+        return False, "Sequence insuffisante"
+
+    # 1. Variation de position du visage (micro-mouvement naturel d'une personne réelle)
+    centers = [(x + w / 2.0, y + h / 2.0) for (x, y, w, h) in face_boxes]
+    max_shift = max(
+        np.hypot(centers[i][0] - centers[0][0], centers[i][1] - centers[0][1])
+        for i in range(1, len(centers))
+    )
+
+    # 2. Variation d'intensité dans la zone des yeux (clignement / mouvement oculaire)
+    eye_diffs = []
+    for i in range(1, len(frames_gray)):
+        x0, y0, w0, h0 = face_boxes[i - 1]
+        x1, y1, w1, h1 = face_boxes[i]
+        roi0 = cv2.resize(frames_gray[i - 1][y0:y0 + int(h0 * 0.5), x0:x0 + w0], (100, 50))
+        roi1 = cv2.resize(frames_gray[i][y1:y1 + int(h1 * 0.5), x1:x1 + w1], (100, 50))
+        eye_diffs.append(float(np.mean(cv2.absdiff(roi0, roi1))))
+
+    mean_eye_diff = np.mean(eye_diffs) if eye_diffs else 0.0
+
+    if max_shift < 1.5 and mean_eye_diff < 2.2:
+        return False, "Image statique detectee (photo/ecran immobile)"
+
+    return True, f"Vivacite temporelle OK (deplacement={max_shift:.1f}px, var_yeux={mean_eye_diff:.1f})"
 
 
 def save_capture(image, prefix="visitor"):
-    """Enregistre une capture avec un nom unique."""
-
+    """Enregistre une capture horodatée."""
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S_%f")
     output_path = CAPTURES_DIR / f"{prefix}_{timestamp}.jpg"
-
     if cv2.imwrite(str(output_path), image):
         return str(output_path)
-
     return None
 
 
-# 3-DETECTION SIMPLE
-
-def detect_faces(image_path):
-    image = cv2.imread(str(image_path))
-
-    if image is None:
-        print("Erreur : impossible de lire l'image.")
-        return None
-
-    faces = detect_faces_in_frame(image)
-
-    print("Nombre de visages détectés :", len(faces))
-
-    for (x, y, w, h) in faces:
-        cv2.rectangle(
-            image,
-            (x, y),
-            (x + w, y + h),
-            (0, 255, 0),
-            2
-        )
-
-    return image
-
-
-def test_detection(image_path):
-    result = detect_faces(image_path)
-
-    if result is None:
-        return None
-
-    output_path = save_capture(result, "detection")
-
-    if output_path:
-        print("Image enregistrée :", output_path)
-
-    return output_path
-
-
-# 4-CHARGEMENT DES VISAGES AUTORISES
+# 3 - ENTRAINEMENT LBPH
 def load_known_faces():
-
     training_faces = []
     labels = []
     label_names = {}
-
     label_id = 0
 
     for person_path in sorted(KNOWN_FACES_DIR.iterdir()):
-
         if not person_path.is_dir():
             continue
 
         valid_person = False
-
         for image_path in sorted(person_path.iterdir()):
-
-            if image_path.suffix.lower() not in (
-                ".jpg", ".jpeg", ".png", ".bmp"
-            ):
+            if image_path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".bmp"):
                 continue
 
             image = cv2.imread(str(image_path))
-
             if image is None:
-                print("Image illisible :", image_path)
                 continue
 
             gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
             faces = detect_faces_in_frame(image)
-
             if len(faces) == 0:
-                print("Aucun visage :", image_path.name)
                 continue
 
-            # Garder le visage le plus grand
-            x, y, w, h = max(
-                faces,
-                key=lambda face: face[2] * face[3]
-            )
-
-            face = gray[y:y+h, x:x+w]
-            face = cv2.resize(face, FACE_SIZE)
+            x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
+            face = cv2.resize(gray[y:y + h, x:x + w], FACE_SIZE)
 
             training_faces.append(face)
             labels.append(label_id)
             valid_person = True
-
-            print("Photo chargée :", image_path.name)
 
         if valid_person:
             label_names[label_id] = person_path.name
@@ -159,473 +141,224 @@ def load_known_faces():
     return training_faces, np.array(labels), label_names
 
 
-# 5-ENTRAINEMENT LBPH
-
 def train_recognizer():
-
     if not hasattr(cv2, "face"):
         print("Erreur : installer opencv-contrib-python.")
         return None, {}
 
     faces, labels, label_names = load_known_faces()
-
     if len(faces) == 0:
-        print("Aucun visage autorisé trouvé.")
+        print("Aucun visage autorise trouve.")
         return None, {}
 
     recognizer = cv2.face.LBPHFaceRecognizer_create()
     recognizer.train(faces, labels)
-
-    print("\nEntrainement LBPH terminé.")
-    print("Nombre de photos :", len(faces))
-    print("Personnes :", label_names)
-
     return recognizer, label_names
 
 
-# 6-RECONNAISSANCE D'UNE IMAGE
-
+# 4 - RECONNAISSANCE SUR UNE IMAGE UNIQUE
 def recognize_visitor(image_path):
-
-    result = {
-        "name": "unknown",
-        "status": "unknown",
-        "score": None,
-        "image": None
-    }
+    result = {"name": "unknown", "status": "unknown", "score": None, "image": None}
 
     image = cv2.imread(str(image_path))
-
     if image is None:
-        print("Impossible de lire l'image.")
         return result
 
     recognizer, label_names = train_recognizer()
-
     if recognizer is None:
         return result
 
     faces = detect_faces_in_frame(image)
-
     if len(faces) == 0:
-        print("Aucun visage détecté.")
         return result
 
-    # Garder le visage le plus grand (le visiteur au premier plan)
-    x, y, w, h = max(faces, key=lambda face: face[2] * face[3])
-
+    x, y, w, h = max(faces, key=lambda f: f[2] * f[3])
     gray = cv2.cvtColor(image, cv2.COLOR_BGR2GRAY)
-    face = gray[y:y+h, x:x+w]
-    face = cv2.resize(face, FACE_SIZE)
+    face = cv2.resize(gray[y:y + h, x:x + w], FACE_SIZE)
+
+    is_live, live_reason = check_liveness_single(face)
+    if not is_live:
+        print(f"[ANTI-SPOOFING] Rejet : {live_reason}")
+        cv2.rectangle(image, (x, y), (x + w, y + h), (0, 165, 255), 2)
+        cv2.putText(
+            image, "SPOOF SUSPECTE", (x, max(y - 10, 20)),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 165, 255), 2
+        )
+        out = save_capture(image, "spoof")
+        return {"name": "unknown", "status": "spoof_detected", "score": None, "image": out}
 
     label, score = recognizer.predict(face)
-
-    print("Score LBPH :", score)
-
     if label in label_names and score < CONFIDENCE_THRESHOLD:
         name = label_names[label]
         status = "authorized"
+        color = (0, 255, 0)
     else:
         name = "unknown"
         status = "unknown"
+        color = (0, 0, 255)
 
-    color = (0, 255, 0) if status == "authorized" else (0, 0, 255)
-
-    cv2.rectangle(
-        image, (x, y), (x+w, y+h), color, 2
-    )
-
+    cv2.rectangle(image, (x, y), (x + w, y + h), color, 2)
     cv2.putText(
-        image,
-        name,
-        (x, max(y - 10, 20)),
-        cv2.FONT_HERSHEY_SIMPLEX,
-        0.7,
-        color,
-        2
+        image, f"{name} ({score:.1f})", (x, max(y - 10, 20)),
+        cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2
     )
 
     output_path = save_capture(image, "visitor")
-
     if output_path:
         result = {
             "name": name,
             "status": status,
             "score": float(score),
-            "image": output_path
+            "image": output_path,
         }
-
-    print("Résultat :", result)
     return result
 
 
-# 7-ENREGISTREMENT D'UNE PERSONNE
-
-def register_from_webcam(name, number_of_photos=5):
-
-    if not name or name.strip() == "":
-        print("Nom invalide.")
-        return
-
-    person_dir = KNOWN_FACES_DIR / name.strip()
-    person_dir.mkdir(parents=True, exist_ok=True)
-
-    camera = cv2.VideoCapture(0)
-
-    if not camera.isOpened():
-        print("Impossible d'ouvrir la caméra.")
-        return
-
-    print("\nEnregistrement :", name)
-    print("Placez votre visage devant la caméra.")
-    print("Appuyez sur ESPACE pour enregistrer une photo.")
-    print("Appuyez sur Q pour quitter.")
-
-    count = 0
-
-    while count < number_of_photos:
-
-        success, frame = camera.read()
-
-        if not success:
-            print("Erreur lecture caméra.")
-            break
-
-        faces = detect_faces_in_frame(frame)
-
-        for (x, y, w, h) in faces:
-            cv2.rectangle(
-                frame, (x, y), (x+w, y+h), (0, 255, 0), 2
-            )
-
-        cv2.putText(
-            frame,
-            f"Photos : {count}/{number_of_photos}",
-            (10, 30),
-            cv2.FONT_HERSHEY_SIMPLEX,
-            0.8,
-            (0, 255, 0),
-            2
-        )
-
-        cv2.imshow("Enregistrement", frame)
-
-        key = cv2.waitKey(1) & 0xFF
-
-        if key == ord("q"):
-            break
-
-        if key == 32:  # ESPACE
-
-            if len(faces) != 1:
-                print("Il faut exactement un visage.")
-                continue
-
-            x, y, w, h = faces[0]
-
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-            face = gray[y:y+h, x:x+w]
-            face = cv2.resize(face, FACE_SIZE)
-
-            count += 1
-            photo_path = person_dir / f"photo_{count}.jpg"
-
-            cv2.imwrite(str(photo_path), face)
-
-            print("Photo enregistrée :", photo_path)
-
-    camera.release()
-    cv2.destroyAllWindows()
-
-    print(f"Enregistrement terminé : {count} photos.")
-
-# 8-WEBCAM EN DIRECT
-
-def run_webcam():
-
-    camera = cv2.VideoCapture(0)
-
-    if not camera.isOpened():
-        print("Impossible d'ouvrir la caméra.")
-        return
-
-    recognizer, label_names = train_recognizer()
-
-    if recognizer is None:
-        camera.release()
-        return
-
-    print("Webcam active. Appuyez sur Q pour quitter.")
-    print("Appuyez sur S pour reconnaître et sauvegarder.")
-
-    while True:
-
-        success, frame = camera.read()
-
-        if not success:
-            print("Erreur lecture caméra.")
-            break
-
-        faces = detect_faces_in_frame(frame)
-
-        if len(faces) == 1:
-
-            x, y, w, h = faces[0]
-            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-
-            face = gray[y:y+h, x:x+w]
-            face = cv2.resize(face, FACE_SIZE)
-
-            label, score = recognizer.predict(face)
-
-            if label in label_names and score < CONFIDENCE_THRESHOLD:
-                name = label_names[label]
-                color = (0, 255, 0)
-            else:
-                name = "unknown"
-                color = (0, 0, 255)
-
-            cv2.rectangle(frame, (x, y), (x+w, y+h), color, 2)
-
-            cv2.putText(
-                frame,
-                f"{name} - {score:.1f}",
-                (x, max(y-10, 20)),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.7,
-                color,
-                2
-            )
-
-        elif len(faces) > 1:
-            cv2.putText(
-                frame,
-                "Plusieurs visages - acces refuse",
-                (10, 30),
-                cv2.FONT_HERSHEY_SIMPLEX,
-                0.6,
-                (0, 0, 255),
-                2
-            )
-
-        cv2.imshow("Smart Doorbell - IA Vision", frame)
-
-        key = cv2.waitKey(1) & 0xFF
-
-        if key == ord("q"):
-            break
-
-        if key == ord("s"):
-            if len(faces) == 1:
-                image_path = save_capture(frame, "live")
-                if image_path:
-                    print("Capture sauvegardée :", image_path)
-            else:
-                print("Capture refusée : un seul visage est requis.")
-
-    camera.release()
-    cv2.destroyAllWindows()
-
-
-# 9-SERVEUR FLASK POUR CHROMEBOOK
-
-def run_server():
-
-    from flask import Flask, request, jsonify, render_template_string
-
-    app = Flask(__name__)
-
-    PAGE = """
-    <!DOCTYPE html>
-    <html lang="fr">
-    <head>
-        <meta charset="UTF-8">
-        <title>Smart Doorbell - IA Vision</title>
-    </head>
-    <body>
-        <h2>Smart Doorbell - Reconnaissance faciale</h2>
-
-        <video id="video" width="640" height="480"
-               autoplay playsinline muted></video>
-
-        <br>
-        <button onclick="startCamera()">Activer la caméra</button>
-        <button onclick="recognize()">Reconnaître le visiteur</button>
-
-        <pre id="result"></pre>
-
-        <script>
-        const video = document.getElementById("video");
-
-        async function startCamera() {
-            try {
-                const stream = await navigator.mediaDevices.getUserMedia({
-                    video: true
-                });
-                video.srcObject = stream;
-            } catch (error) {
-                document.getElementById("result").textContent =
-                    "Erreur caméra : " + error.message;
-            }
-        }
-
-        async function recognize() {
-            if (!video.srcObject) {
-                await startCamera();
-            }
-
-            if (!video.srcObject) return;
-
-            const canvas = document.createElement("canvas");
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-
-            canvas.getContext("2d").drawImage(video, 0, 0);
-
-            const blob = await new Promise(resolve =>
-                canvas.toBlob(resolve, "image/jpeg")
-            );
-
-            const form = new FormData();
-            form.append("image", blob, "visitor.jpg");
-
-            const response = await fetch("/recognize", {
-                method: "POST",
-                body: form
-            });
-
-            const data = await response.json();
-
-            document.getElementById("result").textContent =
-                JSON.stringify(data, null, 2);
-        }
-
-        window.addEventListener("load", startCamera);
-        </script>
-    </body>
-    </html>
-    """
-
-    @app.route("/")
-    @app.route("/camera")
-    def camera_page():
-        return render_template_string(PAGE)
-
-    @app.route("/recognize", methods=["POST"])
-    def recognize_route():
-
-        if "image" not in request.files:
-            return jsonify({"status": "unknown", "error": "Image absente"}), 400
-
-        file_bytes = np.frombuffer(
-            request.files["image"].read(),
-            dtype=np.uint8
-        )
-
-        image = cv2.imdecode(file_bytes, cv2.IMREAD_COLOR)
-
-        if image is None:
-            return jsonify({"status": "unknown", "error": "Image invalide"}), 400
-
-        image_path = save_capture(image, "browser")
-
-        if image_path is None:
-            return jsonify({"status": "unknown", "error": "Sauvegarde impossible"}), 500
-
-        result = recognize_visitor(image_path)
-
-        return jsonify(result)
-
-    print("Serveur démarré : http://127.0.0.1:5000/camera")
-    app.run(host="0.0.0.0", port=5000, debug=False)
-
-
-
+# 5 - VERIFICATION MULTI-TRAMES (2/3) + VIVACITE TEMPORELLE (APPELÉE PAR MQTT)
 def verify_visitor():
     """
-    Ouvre la webcam, capture le visiteur, reconnaît son visage
-    et retourne :
-    (is_authorized, person_name, image_path)
+    Capture 3 trames espacées de 0.5s, vérifie la vivacité temporelle (mouvement/clignement)
+    et exige au moins 2 reconnaissances positives sur 3 avant d'autoriser l'accès.
+    Retourne : (is_authorized, person_name, image_path)
     """
-
+    recognizer, label_names = train_recognizer()
     camera = cv2.VideoCapture(0)
 
     if not camera.isOpened():
-        print("Erreur : impossible d'ouvrir la caméra.")
+        print("Erreur : impossible d'ouvrir la camera.")
         return False, "unknown", None
 
-    frame = None
-    deadline = time.time() + 3
+    captured_frames = []
+    gray_frames = []
+    face_boxes = []
 
     try:
-        while time.time() < deadline:
-            success, current_frame = camera.read()
-
-            if success and current_frame is not None:
-                frame = current_frame
-
+        # Préchauffage rapide du capteur caméra (0.5s)
+        warmup_end = time.time() + 0.5
+        while time.time() < warmup_end:
+            camera.read()
             time.sleep(0.05)
 
+        # Capture de 3 trames espacées de 0.5s
+        for idx in range(3):
+            success, frame = camera.read()
+            if success and frame is not None:
+                captured_frames.append(frame.copy())
+                faces = detect_faces_in_frame(frame)
+                if len(faces) > 0:
+                    box = max(faces, key=lambda f: f[2] * f[3])
+                    face_boxes.append(box)
+                    gray_frames.append(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY))
+            if idx < 2:
+                time.sleep(0.5)
     finally:
         camera.release()
 
-    if frame is None:
-        print("Erreur : aucune image capturée.")
+    if not captured_frames:
         return False, "unknown", None
 
-    image_path = save_capture(frame, prefix="visitor")
+    best_frame = captured_frames[-1].copy()
 
-    if image_path is None:
-        print("Erreur : impossible de sauvegarder l'image.")
-        return False, "unknown", None
+    if recognizer is None or len(face_boxes) < 2:
+        img_path = save_capture(best_frame, prefix="visitor")
+        return False, "unknown", img_path
 
-    result = recognize_visitor(image_path)
+    # 1. Contrôle anti-spoofing temporel entre les trames
+    is_live, live_msg = check_temporal_liveness(gray_frames, face_boxes)
+    print(f"[LIVENESS] {live_msg}")
+    if not is_live:
+        x, y, w, h = face_boxes[-1]
+        cv2.rectangle(best_frame, (x, y), (x + w, y + h), (0, 165, 255), 2)
+        cv2.putText(
+            best_frame, "SPOOF SUSPECTE", (x, max(y - 10, 20)),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.65, (0, 165, 255), 2
+        )
+        img_path = save_capture(best_frame, prefix="spoof")
+        return False, "unknown", img_path
 
-    is_authorized = result["status"] == "authorized"
-    person_name = result["name"]
+    # 2. Validation multi-trames : au moins 2 reconnaissances valides sur 3
+    votes = {}
+    valid_count = 0
+    for gray, (x, y, w, h) in zip(gray_frames, face_boxes):
+        face_roi = cv2.resize(gray[y:y + h, x:x + w], FACE_SIZE)
+        live_ok, _ = check_liveness_single(face_roi)
+        if not live_ok:
+            continue
+        label, score = recognizer.predict(face_roi)
+        if label in label_names and score < CONFIDENCE_THRESHOLD:
+            person = label_names[label]
+            votes[person] = votes.get(person, 0) + 1
+            valid_count += 1
 
-    return is_authorized, person_name, image_path
+    x, y, w, h = face_boxes[-1]
+    if valid_count >= 2 and votes:
+        winner = max(votes, key=votes.get)
+        if votes[winner] >= 2:
+            cv2.rectangle(best_frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
+            cv2.putText(
+                best_frame, f"{winner} ({votes[winner]}/3)", (x, max(y - 10, 20)),
+                cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 255, 0), 2
+            )
+            img_path = save_capture(best_frame, prefix="visitor")
+            return True, winner, img_path
 
-
-# 10-MENU PRINCIPAL
-
-def main():
-
-    parser = argparse.ArgumentParser(
-        description="Smart Doorbell - IA Vision"
+    cv2.rectangle(best_frame, (x, y), (x + w, y + h), (0, 0, 255), 2)
+    cv2.putText(
+        best_frame, "unknown", (x, max(y - 10, 20)),
+        cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2
     )
+    img_path = save_capture(best_frame, prefix="visitor")
+    return False, "unknown", img_path
 
-    parser.add_argument(
-        "mode",
-        choices=["test", "register", "webcam", "server"]
-    )
 
-    parser.add_argument("--image", type=str)
-    parser.add_argument("--name", type=str)
-    parser.add_argument("--photos", type=int, default=10)
+# 6 - ENREGISTREMENT & CLI
+def register_from_webcam(name, number_of_photos=5):
+    if not name or not name.strip():
+        return
+    person_dir = KNOWN_FACES_DIR / name.strip()
+    person_dir.mkdir(parents=True, exist_ok=True)
+    camera = cv2.VideoCapture(0)
+    if not camera.isOpened():
+        return
 
-    args = parser.parse_args()
+    count = 0
+    while count < number_of_photos:
+        success, frame = camera.read()
+        if not success:
+            break
+        faces = detect_faces_in_frame(frame)
+        for (x, y, w, h) in faces:
+            cv2.rectangle(frame, (x, y), (x + w, y + h), (0, 255, 0), 2)
+        cv2.putText(
+            frame, f"Photos : {count}/{number_of_photos} (ESPACE)", (10, 30),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.75, (0, 255, 0), 2
+        )
+        cv2.imshow("Enregistrement", frame)
+        key = cv2.waitKey(1) & 0xFF
+        if key == ord("q"):
+            break
+        if key == 32 and len(faces) == 1:
+            x, y, w, h = faces[0]
+            gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+            face = cv2.resize(gray[y:y + h, x:x + w], FACE_SIZE)
+            count += 1
+            cv2.imwrite(str(person_dir / f"photo_{count}.jpg"), face)
 
-    if args.mode == "test":
-
-        if not args.image:
-            parser.error("Utilisez --image chemin/image.jpg")
-
-        print(recognize_visitor(args.image))
-
-    elif args.mode == "register":
-
-        if not args.name:
-            parser.error("Utilisez --name NomPersonne")
-
-        register_from_webcam(args.name, args.photos)
-
-    elif args.mode == "webcam":
-        run_webcam()
-
-    elif args.mode == "server":
-        run_server()
+    camera.release()
+    cv2.destroyAllWindows()
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description="Smart Doorbell - IA Vision")
+    parser.add_argument("mode", choices=["test", "register", "verify"])
+    parser.add_argument("--image", type=str)
+    parser.add_argument("--name", type=str)
+    parser.add_argument("--photos", type=int, default=5)
+    args = parser.parse_args()
+
+    if args.mode == "test" and args.image:
+        print(recognize_visitor(args.image))
+    elif args.mode == "register" and args.name:
+        register_from_webcam(args.name, args.photos)
+    elif args.mode == "verify":
+        print(verify_visitor())
